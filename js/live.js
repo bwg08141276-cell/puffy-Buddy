@@ -1,0 +1,52 @@
+// ===== Firebase 로 같이 보는 것: 방문자 수, 발자국 =====
+// Firebase 에 닿지 못하면 조용히 실패하고, 화면에는 "·" 나 안내 문구가 남아요.
+const FS = 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+
+async function load() {
+  const [{ db }, fs] = await Promise.all([import('./firebase.js'), import(FS)]);
+  return { db, fs };
+}
+
+// 방문자 수: 이 기기에서 하루 한 번만 올려요
+export async function countVisit(day, alreadyCounted) {
+  const { db, fs } = await load();
+  const ref = fs.doc(db, 'stats', 'visits');
+  if (alreadyCounted) {
+    const snap = await fs.getDoc(ref);
+    const d = snap.exists() ? snap.data() : { total: 0, today: 0, day };
+    return { total: d.total, today: d.day === day ? d.today : 0 };
+  }
+  return fs.runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) {
+      const next = { total: 1, today: 1, day };
+      tx.set(ref, next);
+      return next;
+    }
+    const d = snap.data();
+    const next = { total: d.total + 1, today: d.day === day ? d.today + 1 : 1, day };
+    tx.update(ref, next);
+    return next;
+  });
+}
+
+// 발자국: 최근 20개 보기
+export async function loadFootprints() {
+  const { db, fs } = await load();
+  const q = fs.query(fs.collection(db, 'footprints'), fs.orderBy('createdAt', 'desc'), fs.limit(20));
+  const snap = await fs.getDocs(q);
+  return snap.docs.map((d) => ({ nick: d.data().nick, at: d.data().createdAt?.toDate?.() || new Date() }));
+}
+
+export async function addFootprint(nick) {
+  const { db, fs } = await load();
+  await fs.addDoc(fs.collection(db, 'footprints'), { nick, createdAt: fs.serverTimestamp() });
+}
+
+// 공개된 Q&A: 최신 것부터 100개까지
+export async function loadQna() {
+  const { db, fs } = await load();
+  const q = fs.query(fs.collection(db, 'qna'), fs.orderBy('publishedAt', 'desc'), fs.limit(100));
+  const snap = await fs.getDocs(q);
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}

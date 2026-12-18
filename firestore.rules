@@ -1,0 +1,70 @@
+rules_version = '2';
+
+// ===== Puffy Buddy 보안 규칙 =====
+// 방문자: 새 쪽지 보내기만 가능 (읽기, 고치기, 지우기 불가)
+// 관리자(아래 UID 계정): 읽기, 지우기, "읽음" 표시만 가능
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAdmin() {
+      return request.auth != null && request.auth.uid == "zVIMjP5qvAOKP6bWDqRL7cRmZSv1";
+    }
+
+    function validNote(d) {
+      return d.keys().hasOnly(["text", "nickname", "createdAt", "read"])
+        && d.keys().hasAll(["text", "nickname", "createdAt", "read"])
+        && d.text is string && d.text.size() >= 2 && d.text.size() <= 400
+        && d.nickname is string && d.nickname.size() <= 24
+        && d.createdAt == request.time
+        && d.read == false;
+    }
+
+    // 새 쪽지함
+    match /notes/{noteId} {
+      allow create: if validNote(request.resource.data);
+      allow read, delete: if isAdmin();
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["read"]);
+    }
+
+    // 방문자 수: 누구나 보기, 한 번에 1씩만 올리기
+    function validDay(d) { return d.day is string && d.day.size() == 10; }
+    match /stats/visits {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(["total", "today", "day"])
+        && request.resource.data.total == 1 && request.resource.data.today == 1
+        && validDay(request.resource.data);
+      allow update: if request.resource.data.keys().hasOnly(["total", "today", "day"])
+        && validDay(request.resource.data)
+        && request.resource.data.total == resource.data.total + 1
+        && ((request.resource.data.day == resource.data.day && request.resource.data.today == resource.data.today + 1)
+          || (request.resource.data.day != resource.data.day && request.resource.data.today == 1));
+    }
+
+    // 발자국: 누구나 최근 20개까지 보기, 이름(12자 이하)만 남기기
+    match /footprints/{id} {
+      allow list: if request.query.limit <= 20;
+      allow create: if request.resource.data.keys().hasOnly(["nick", "createdAt"])
+        && request.resource.data.nick is string
+        && request.resource.data.nick.size() >= 1 && request.resource.data.nick.size() <= 24
+        && request.resource.data.createdAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    // 공개 Q&A 다이어리: 누구나 보기, 관리자만 쓰기·고치기·내리기
+    match /qna/{id} {
+      // 2026-12-24 00:00 (한국 시간)부터 누구나 보기. 그 전엔 관리자만
+      allow read: if isAdmin() || request.time >= timestamp.value(1798038000000);
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(["q", "from", "a", "publishedAt"])
+        && request.resource.data.q is string && request.resource.data.a is string
+        && request.resource.data.a.size() <= 1000;
+      allow delete: if isAdmin();
+    }
+
+    // 예전 쿠키 질문함 편지: 새로 받지 않고, 관리자만 보거나 지울 수 있어요
+    match /letters/{letterId} {
+      allow read, delete: if isAdmin();
+    }
+  }
+}

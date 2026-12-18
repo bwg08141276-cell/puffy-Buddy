@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>Puffy Buddy · 닷지♡에게 쪽지 보내기</title>
+  <meta name="description" content="닷지♡에게 익명으로 쪽지(질문)를 보낼 수 있는 작은 메신저">
+  <meta name="theme-color" content="#2f6fd6">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="phone">
+    <div class="phone-top" aria-hidden="true"><span class="speaker"></span></div>
+
+    <div class="screen" id="screen">
+      <!-- 맨 위 상태 줄 -->
+      <header class="status">
+        <span class="st-left" id="st-signal"></span>
+        <span class="st-mid">PUFFY</span>
+        <span class="st-right"><span id="st-clock">--:--</span><span id="st-battery"></span></span>
+      </header>
+
+      <!-- ===== 접속 화면 ===== -->
+      <section class="page splash" id="page-login">
+        <div class="splash-sky" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="splash-logo" id="splash-logo"></div>
+        <h1 class="splash-title">Puffy Buddy</h1>
+        <p class="splash-ver">ver 2.0 · since 2002</p>
+
+        <form class="login-box" id="login-form" autocomplete="off">
+          <label class="login-label" for="login-nick">대화명</label>
+          <input class="login-input" id="login-nick" type="text" placeholder="비워 두면 익명" enterkeyhint="go">
+          <label class="login-check"><input type="checkbox" id="auto-login"> 다음부터 바로 접속</label>
+          <button class="login-btn" type="submit" id="login-btn">접속하기</button>
+        </form>
+
+        <div class="connecting" id="connecting" hidden>
+          <p class="conn-text" id="conn-text">서버에 접속하는 중</p>
+          <div class="conn-bar"><span id="conn-fill"></span></div>
+        </div>
+
+        <p class="splash-foot">© Puffy Buddy · 닷지♡의 쪽지함</p>
+      </section>
+
+      <!-- ===== 친구 목록 (첫 화면) ===== -->
+      <section class="page" id="page-list" hidden>
+        <header class="appbar">
+          <span class="appbar-logo" id="logo-pix"></span>
+          <h1 class="appbar-title">Puffy Buddy</h1>
+          <button class="icon-btn" type="button" id="sound-btn" aria-label="소리 켜고 끄기"></button>
+        </header>
+
+        <!-- 내 정보 -->
+        <div class="me">
+          <span class="av av-me" id="me-pix"></span>
+          <div class="me-text">
+            <label class="me-label" for="nick">내 대화명 <span class="me-saved" id="nick-msg"></span></label>
+            <form class="me-form" id="nick-form" autocomplete="off">
+              <input class="me-input" id="nick" type="text" placeholder="이름을 적어 주세요" enterkeyhint="done">
+              <button class="me-ok" type="submit" id="nick-ok">확인</button>
+            </form>
+            <div class="me-show" id="nick-show" hidden>
+              <b id="nick-name"></b>
+              <button class="me-edit" type="button" id="nick-edit">바꾸기</button>
+            </div>
+          </div>
+          <div class="me-clock">
+            <b id="big-time">--:--</b>
+            <small id="big-date"></small>
+          </div>
+        </div>
+
+        <!-- 흐르는 한마디 -->
+        <div class="notice" aria-label="오늘의 한마디">
+          <span class="notice-tag">NOTICE</span>
+          <div class="notice-track"><p class="notice-text" id="notice-text"></p></div>
+        </div>
+
+        <nav class="tabs" role="tablist">
+          <button class="tab on" type="button" role="tab" data-tab="friends" aria-selected="true">친구</button>
+          <button class="tab" type="button" role="tab" data-tab="qna" aria-selected="false">답장 노트 <span class="new" id="qna-new" hidden>NEW</span></button>
+        </nav>
+
+        <div class="list-body" id="tab-friends">
+          <!-- 미니홈피 카드 -->
+          <section class="hompy">
+            <header class="hompy-head">
+              <b id="hompy-title"></b>
+              <span>TODAY <b id="cnt-today">·</b> | TOTAL <b id="cnt-total">·</b></span>
+            </header>
+            <div class="hompy-body">
+              <div class="hompy-pic" id="hompy-pic"></div>
+              <div class="hompy-info">
+                <p class="hompy-mood">오늘의 기분 <span class="mood" id="mood"></span></p>
+                <p class="hompy-intro" id="hompy-intro"></p>
+                <button class="mini-btn" type="button" id="hompy-chat">♡ 1:1 쪽지 보내기</button>
+              </div>
+            </div>
+          </section>
+
+          <p class="group">▼ 친구 <span>(1/1)</span></p>
+          <button class="buddy" type="button" id="open-chat">
+            <span class="av" id="owner-pix"><i class="online"></i></span>
+            <span class="buddy-text">
+              <b id="owner-name"></b>
+              <small id="owner-mood"></small>
+            </span>
+            <span class="badge" id="sent-badge" hidden></span>
+          </button>
+
+          <div class="widgets">
+            <!-- BGM 플레이어 -->
+            <section class="widget bgm" aria-label="BGM 플레이어">
+              <p class="widget-title">♪ BGM</p>
+              <div class="bgm-lcd">
+                <div class="bgm-eq" id="bgm-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+                <div class="bgm-track"><p class="bgm-name" id="bgm-name"></p></div>
+                <span class="bgm-time" id="bgm-time">00:00</span>
+              </div>
+              <div class="bgm-keys">
+                <button class="bk" type="button" id="bgm-prev" aria-label="이전 곡">◀◀</button>
+                <button class="bk bk-play" type="button" id="bgm-play" aria-label="재생">▶</button>
+                <button class="bk" type="button" id="bgm-next" aria-label="다음 곡">▶▶</button>
+              </div>
+              <p class="bgm-disc"><i></i><span id="bgm-state">눌러서 들어 보세요</span></p>
+            </section>
+
+            <!-- 오늘의 운세 -->
+            <section class="widget luck" aria-label="오늘의 운세">
+              <p class="widget-title">☆ 오늘의 운세</p>
+              <div class="luck-box" id="luck-box">
+                <span class="capsule" id="capsule"></span>
+              </div>
+              <button class="mini-btn" type="button" id="luck-btn">뽑기</button>
+            </section>
+          </div>
+
+          <!-- 발자국 -->
+          <section class="foot">
+            <header class="foot-head">
+              <b>✎ 다녀간 발자국</b>
+              <button class="mini-btn" type="button" id="foot-btn">나도 남기기</button>
+            </header>
+            <ul class="foot-list" id="foot-list"><li class="foot-empty">불러오는 중…</li></ul>
+          </section>
+
+          <p class="greet" id="greet"></p>
+          <p class="visit" id="visit"></p>
+        </div>
+
+        <div class="list-body qna-body" id="tab-qna" hidden>
+          <div class="diary-head"><b id="diary-title"></b><span id="qna-count"></span></div>
+          <div class="pages" id="qna-list"><p class="qna-empty">불러오는 중…</p></div>
+          <p class="end" id="qna-end" hidden>― 여기까지 읽었어요 ―</p>
+        </div>
+
+        <footer class="list-foot">눌러서 대화창 열기 · 쪽지는 닷지♡만 볼 수 있어요</footer>
+      </section>
+
+      <!-- ===== 대화창 ===== -->
+      <section class="page" id="page-chat" hidden>
+        <header class="appbar chatbar">
+          <button class="icon-btn" type="button" id="back-btn" aria-label="친구 목록으로"></button>
+          <span class="av av-sm" id="chat-pix"><i class="online"></i></span>
+          <div class="chatbar-text">
+            <b id="chat-name"></b>
+            <small>접속 중 · 쪽지 받는 중</small>
+          </div>
+          <button class="icon-btn" type="button" id="sound-btn2" aria-label="소리 켜고 끄기"></button>
+        </header>
+
+        <div class="log" id="log" aria-live="polite"></div>
+
+        <form class="composer" id="composer" autocomplete="off">
+          <!-- 사람 눈엔 안 보이는 칸: 스팸 프로그램이 채우면 막아요 -->
+          <input class="hp" id="hp" name="website" type="text" tabindex="-1" aria-hidden="true">
+          <div class="emotes" id="emotes" hidden></div>
+          <p class="form-msg" id="form-msg" role="status"></p>
+          <div class="composer-row">
+            <button class="icon-btn emote-toggle" type="button" id="emote-btn" aria-label="이모티콘" aria-expanded="false">^ω^</button>
+            <div class="input-wrap">
+              <textarea id="msg" rows="1" placeholder="닷지♡에게 쪽지 쓰기…" aria-label="쪽지 내용"></textarea>
+              <span class="count" id="count">0/300</span>
+            </div>
+            <button class="send" type="submit" id="send-btn">보내기</button>
+          </div>
+        </form>
+      </section>
+
+      <div class="bubbles" id="bubbles" aria-hidden="true"></div>
+    </div>
+
+    <div class="phone-bottom" aria-hidden="true"><span class="brand">puffy</span></div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

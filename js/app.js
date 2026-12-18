@@ -1,0 +1,557 @@
+// ===== Puffy Buddy: 친구 목록, 대화창, 쪽지 보내기 =====
+import { CONFIG, EMOTES, GREETING } from './config.js';
+import { pix } from './pixels.js';
+import { bgm } from './bgm.js';
+import { todayFortune, drawFortune, todayKey } from './fortune.js';
+import { countVisit, loadFootprints, addFootprint, loadQna } from './live.js';
+
+const $ = (id) => document.getElementById(id);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+const pad = (n) => String(n).padStart(2, '0');
+const fmtDate = (d) => `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())} ${DAYS[d.getDay()]}`;
+const fmtTime = (d) => `${d.getHours() < 12 ? '오전' : '오후'} ${d.getHours() % 12 || 12}:${pad(d.getMinutes())}`;
+const len = (s) => [...s].length;
+
+// ----- 이 기기에만 저장되는 것 -----
+const KEY = 'puffy-buddy:v1';
+const store = Object.assign({ sound: true, sent: [], lastSend: 0, day: '', dayCount: 0, visits: 0, nick: '', draft: '' }, JSON.parse(localStorage.getItem(KEY) || '{}'));
+const save = () => localStorage.setItem(KEY, JSON.stringify(store));
+store.visits += 1;
+save();
+
+// ===== 몽글몽글 효과음 (파일 없이 만들어요) =====
+let ctx = null;
+function audio() {
+  if (!store.sound) return null;
+  try {
+    ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  } catch { return null; }
+}
+// 뽀용: 사인파가 미끄러지듯 올라가는 동그란 소리
+function bloop(f0, f1, dur = 0.12, vol = 0.12, delay = 0, type = 'sine') {
+  const a = audio();
+  if (!a) return;
+  const t = a.currentTime + delay;
+  const o = a.createOscillator();
+  const g = a.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(f0, t);
+  o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(a.destination);
+  o.start(t);
+  o.stop(t + dur + 0.02);
+}
+let lastKey = 0;
+const sfx = {
+  tap: () => bloop(420, 760, 0.1),
+  open: () => { bloop(360, 620, 0.11); bloop(560, 980, 0.12, 0.1, 0.09); },
+  back: () => bloop(700, 380, 0.12),
+  key: () => { const n = Date.now(); if (n - lastKey > 70) { lastKey = n; bloop(900 + Math.random() * 300, 1300, 0.04, 0.035); } },
+  send: () => { bloop(380, 820, 0.12, 0.12); bloop(560, 1100, 0.12, 0.1, 0.08); bloop(760, 1500, 0.14, 0.08, 0.16); },
+  done: () => { bloop(1046, 1046, 0.45, 0.06, 0, 'triangle'); bloop(1568, 1568, 0.55, 0.05, 0.1, 'triangle'); bloop(500, 900, 0.1, 0.08, 0.05); },
+  error: () => { bloop(320, 220, 0.18, 0.1); bloop(260, 180, 0.2, 0.08, 0.15); },
+};
+
+// ===== 그림 넣기 =====
+$('st-signal').innerHTML = pix('signal', 2);
+$('st-battery').innerHTML = pix('battery', 2);
+$('logo-pix').innerHTML = pix('cloud', 2);
+$('me-pix').innerHTML = pix('heart', 3);
+const ownerImg = () => `<img class="av-img" src="${CONFIG.ownerPhoto}" alt="">`;
+$('owner-pix').insertAdjacentHTML('afterbegin', ownerImg());
+$('chat-pix').insertAdjacentHTML('afterbegin', ownerImg());
+$('back-btn').innerHTML = pix('back', 3);
+const drawSound = () => {
+  const svg = pix(store.sound ? 'soundOn' : 'soundOff', 3);
+  $('sound-btn').innerHTML = svg;
+  $('sound-btn2').innerHTML = svg;
+};
+drawSound();
+
+// ===== 글자 채우기 =====
+$('owner-name').textContent = CONFIG.owner;
+$('owner-mood').textContent = CONFIG.ownerMood;
+$('chat-name').textContent = CONFIG.owner;
+$('notice-text').textContent = CONFIG.todayLine;
+$('visit').textContent = store.visits === 1 ? '처음 와 줬네요, 반가워요 ♡' : `${store.visits}번째 놀러 왔어요 ♡`;
+$('msg').placeholder = `${CONFIG.owner}에게 쪽지 쓰기…`;
+
+const nick = $('nick');
+nick.maxLength = CONFIG.nickMax;
+// 대화명: 적고 '확인'을 눌러야 저장돼요. 비워 두고 확인하면 '익명'
+const myName = () => store.nick || '익명';
+function showNick(editing) {
+  $('nick-form').hidden = !editing;
+  $('nick-show').hidden = editing;
+  $('nick-name').textContent = `${myName()} 님`;
+  if (editing) { nick.value = store.nick; }
+}
+$('nick-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  store.nick = nick.value.trim().slice(0, CONFIG.nickMax);
+  save();
+  nick.blur();
+  showNick(false);
+  $('nick-msg').textContent = '✓ 저장됐어요';
+  setTimeout(() => { $('nick-msg').textContent = ''; }, 1800);
+  sfx.done();
+});
+$('nick-edit').addEventListener('click', () => {
+  sfx.tap();
+  showNick(true);
+  nick.focus();
+});
+showNick(!store.nick);
+
+function greeting() {
+  const h = new Date().getHours();
+  if (h < 5) return '새벽이에요. 아직 안 자고 있었어요?';
+  if (h < 11) return '좋은 아침이에요. 오늘 첫 쪽지 남겨 볼래요?';
+  if (h < 17) return '나른한 오후예요. 궁금한 거 있어요?';
+  if (h < 21) return '저녁 먹었어요? 천천히 쪽지 써 주세요.';
+  return '오늘 하루도 수고했어요. 밤 쪽지 기다릴게요.';
+}
+
+function tick() {
+  const d = new Date();
+  const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  $('st-clock').textContent = hm;
+  $('big-time').textContent = hm;
+  $('big-date').textContent = fmtDate(d);
+}
+tick();
+setInterval(tick, 10000);
+
+function sentBadge() {
+  const b = $('sent-badge');
+  b.hidden = !store.sent.length;
+  b.textContent = `보낸 쪽지 ${store.sent.length}`;
+}
+
+// ===== 화면 이동 =====
+function showList() {
+  $('page-login').hidden = true;
+  $('page-chat').hidden = true;
+  $('page-list').hidden = false;
+  $('greet').textContent = greeting();
+  sentBadge();
+}
+function showChat() {
+  $('page-list').hidden = true;
+  $('page-chat').hidden = false;
+  renderLog();
+  $('msg').value = store.draft;
+  onType();
+}
+$('open-chat').addEventListener('click', () => { sfx.open(); showChat(); });
+$('back-btn').addEventListener('click', () => { sfx.back(); showList(); });
+for (const id of ['sound-btn', 'sound-btn2']) {
+  $(id).addEventListener('click', () => {
+    store.sound = !store.sound;
+    save();
+    drawSound();
+    if (!store.sound && bgm.playing) { bgm.stop(); $('bgm-state').textContent = '소리 꺼짐'; }
+    sfx.tap();
+  });
+}
+
+// ===== 대화 기록 =====
+const log = $('log');
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+function sysLine(text) { log.append(el('p', 'sys', text)); }
+
+// 닷지♡ 말풍선. 이어지는 말풍선은 프로필 없이 붙어요
+function inRow(text, first = true) {
+  const row = el('div', `row row-in${first ? '' : ' cont'}`);
+  const av = el('span', first ? 'av' : 'av-space');
+  if (first) av.innerHTML = ownerImg();
+  const col = el('div', 'col');
+  if (first) col.append(el('span', 'who', CONFIG.owner));
+  const bub = el('p', 'bub', text);
+  col.append(bub);
+  row.append(av, col);
+  log.append(row);
+  return { row, bub };
+}
+function outRow(item, state = 'ok') {
+  const row = el('div', 'row row-out');
+  const meta = el('span', 'meta');
+  const st = el('span', 'state');
+  meta.append(st, el('span', '', fmtTime(new Date(item.at))));
+  const bub = el('p', 'bub', item.text);
+  row.append(bub, meta);
+  log.append(row);
+  const setState = (s) => {
+    st.className = `state ${s}`;
+    st.textContent = s === 'wait' ? '보내는 중' : s === 'fail' ? '전송 실패' : '✓ 전달됨';
+  };
+  setState(state);
+  return { row, setState, nickLine: item.nickname };
+}
+const scrollEnd = () => { log.scrollTop = log.scrollHeight; };
+
+let logToken = 0;
+async function renderLog() {
+  const token = ++logToken;
+  log.textContent = '';
+  const first = store.sent.length ? new Date(store.sent[store.sent.length - 1].at) : new Date();
+  sysLine(`${fmtDate(first)} · ${CONFIG.owner}님과 대화를 시작했어요`);
+  sysLine(`쪽지는 ${CONFIG.owner}만 볼 수 있어요`);
+  if (store.greeted) {
+    GREETING.forEach((t, i) => inRow(t, i === 0));
+  } else {
+    // 처음 열면 한 줄씩 입력하는 것처럼 보내요
+    for (let i = 0; i < GREETING.length; i++) {
+      const typing = inRow('', i === 0);
+      typing.bub.classList.add('typing');
+      typing.bub.innerHTML = '<i></i><i></i><i></i>';
+      scrollEnd();
+      await wait(Math.min(1500, 450 + len(GREETING[i]) * 28));
+      if (token !== logToken) return;
+      typing.bub.classList.remove('typing');
+      typing.bub.textContent = GREETING[i];
+      typing.row.classList.add('arrive');
+      bloop(620, 900, 0.07, 0.06);
+      scrollEnd();
+      await wait(260);
+      if (token !== logToken) return;
+    }
+    store.greeted = true;
+    save();
+  }
+  [...store.sent].reverse().forEach((s) => outRow(s));
+  requestAnimationFrame(scrollEnd);
+}
+
+// ===== 쪽지 쓰기 =====
+const msg = $('msg');
+const formMsg = (t) => { $('form-msg').textContent = t; };
+
+EMOTES.forEach((em) => {
+  const b = el('button', 'emote', em);
+  b.type = 'button';
+  b.addEventListener('click', () => {
+    sfx.key();
+    const { selectionStart: a, selectionEnd: z, value } = msg;
+    msg.value = value.slice(0, a) + em + value.slice(z);
+    msg.focus();
+    msg.selectionStart = msg.selectionEnd = a + em.length;
+    onType();
+  });
+  $('emotes').append(b);
+});
+$('emote-btn').addEventListener('click', () => {
+  const box = $('emotes');
+  box.hidden = !box.hidden;
+  $('emote-btn').setAttribute('aria-expanded', String(!box.hidden));
+  sfx.tap();
+});
+
+function onType() {
+  const n = len(msg.value);
+  $('count').textContent = `${n}/${CONFIG.maxLength}`;
+  $('count').classList.toggle('over', n > CONFIG.maxLength);
+  // 글이 길어지면 칸이 늘어나요
+  msg.style.height = 'auto';
+  msg.style.height = `${Math.min(msg.scrollHeight + 4, 120)}px`;
+  store.draft = msg.value;
+  save();
+}
+msg.addEventListener('input', () => { sfx.key(); formMsg(''); onType(); });
+
+function checkCanSend(text) {
+  if ($('hp').value) return '보낼 수 없어요.';
+  if (len(text) < 2) return '두 글자 이상 적어 주세요.';
+  if (len(text) > CONFIG.maxLength) return `${CONFIG.maxLength}자까지만 보낼 수 있어요.`;
+  const left = Math.ceil((store.lastSend + CONFIG.cooldownSec * 1000 - Date.now()) / 1000);
+  if (left > 0) return `조금만 쉬었다가 보내 주세요. (${left}초)`;
+  if (store.day === new Date().toDateString() && store.dayCount >= CONFIG.dailyLimit) return `오늘은 쪽지를 ${CONFIG.dailyLimit}통까지 보낼 수 있어요. 내일 또 와 주세요!`;
+  return '';
+}
+
+async function sendToServer(text, nickname) {
+  const [{ db }, fs] = await Promise.all([
+    import('./firebase.js'),
+    import('https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js'),
+  ]);
+  await fs.addDoc(fs.collection(db, 'notes'), { text, nickname, createdAt: fs.serverTimestamp(), read: false });
+}
+
+function soapBubbles() {
+  const box = $('bubbles');
+  for (let i = 0; i < 9; i++) {
+    const s = el('span', 'soap');
+    const size = 10 + Math.random() * 22;
+    s.style.width = s.style.height = `${size}px`;
+    s.style.left = `${50 + Math.random() * 45}%`;
+    s.style.setProperty('--dx', `${(Math.random() - 0.5) * 80}px`);
+    s.style.animationDelay = `${i * 0.08}s`;
+    box.append(s);
+    setTimeout(() => s.remove(), 2800);
+  }
+}
+
+let busy = false;
+$('composer').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (busy) return;
+  const text = msg.value.trim();
+  const problem = checkCanSend(text);
+  if (problem) { sfx.error(); formMsg(problem); return; }
+
+  busy = true;
+  $('send-btn').disabled = true;
+  const item = { text, nickname: store.nick, at: Date.now() };
+  const bubble = outRow(item, 'wait');
+  msg.value = '';
+  onType();
+  scrollEnd();
+  sfx.send();
+
+  let ok = true;
+  await Promise.all([
+    sendToServer(item.text, item.nickname).catch((err) => { console.error(err); ok = false; }),
+    wait(700),
+  ]);
+  busy = false;
+  $('send-btn').disabled = false;
+
+  if (!ok) {
+    bubble.setState('fail');
+    sfx.error();
+    formMsg('쪽지를 보내지 못했어요. 쓴 글을 다시 넣어 뒀으니 잠시 뒤 다시 눌러 주세요.');
+    msg.value = text;
+    onType();
+    setTimeout(() => bubble.row.remove(), 2500);
+    return;
+  }
+
+  bubble.setState('ok');
+  sfx.done();
+  soapBubbles();
+  const today = new Date().toDateString();
+  store.dayCount = store.day === today ? store.dayCount + 1 : 1;
+  store.day = today;
+  store.lastSend = Date.now();
+  store.sent.unshift(item);
+  store.sent = store.sent.slice(0, 50);
+  save();
+});
+
+// ===== 미니홈피 카드 =====
+const MOODS = { 설렘: '♡', 행복: '☀', 졸림: 'z z', 바쁨: '!!', 우울: '☂', 신남: '♪' };
+$('hompy-title').textContent = `${CONFIG.owner}'s ROOM`;
+$('hompy-pic').innerHTML = ownerImg();
+$('mood').textContent = `${MOODS[CONFIG.mood] || '♡'} ${CONFIG.mood}`;
+$('hompy-intro').textContent = CONFIG.ownerMood;
+$('hompy-chat').addEventListener('click', () => { sfx.open(); showChat(); });
+
+const day = todayKey();
+countVisit(day, store.countedDay === day)
+  .then((c) => {
+    store.countedDay = day;
+    save();
+    $('cnt-today').textContent = c.today;
+    $('cnt-total').textContent = c.total;
+  })
+  .catch((err) => console.warn('방문자 수를 못 불러왔어요', err));
+
+// ===== BGM =====
+bgm.init({ root: document.querySelector('.bgm'), name: $('bgm-name'), time: $('bgm-time'), play: $('bgm-play') });
+$('bgm-play').addEventListener('click', () => {
+  if (bgm.playing) { bgm.stop(); $('bgm-state').textContent = '잠깐 멈춤'; return; }
+  if (!store.sound) { store.sound = true; save(); drawSound(); }
+  bgm.play();
+  $('bgm-state').textContent = '지금 재생 중';
+});
+$('bgm-prev').addEventListener('click', () => { sfx.tap(); bgm.change(-1); });
+$('bgm-next').addEventListener('click', () => { sfx.tap(); bgm.change(1); });
+
+// ===== 오늘의 운세 =====
+function showLuck(l) {
+  $('luck-box').innerHTML = '';
+  const r = el('p', 'luck-result');
+  r.append(el('b', '', l.grade), document.createTextNode(l.text), el('small', '', `행운의 물건: ${l.item}`));
+  $('luck-box').append(r);
+  $('luck-btn').disabled = true;
+  $('luck-btn').textContent = '내일 또 뽑아요';
+}
+const had = todayFortune(store);
+if (had) showLuck(had);
+$('luck-btn').addEventListener('click', async () => {
+  if (todayFortune(store)) return;
+  $('luck-btn').disabled = true;
+  $('capsule').classList.add('shake');
+  bloop(500, 700, 0.08); bloop(520, 760, 0.08, 0.1, 0.15); bloop(540, 820, 0.08, 0.1, 0.3);
+  await wait(800);
+  const l = drawFortune(store);
+  save();
+  sfx.done();
+  showLuck(l);
+});
+
+// ===== 발자국 =====
+function ago(d) {
+  const m = Math.floor((Date.now() - d.getTime()) / 60000);
+  if (m < 1) return '방금';
+  if (m < 60) return `${m}분 전`;
+  if (m < 1440) return `${Math.floor(m / 60)}시간 전`;
+  return `${Math.floor(m / 1440)}일 전`;
+}
+function renderFoot(list, fresh = false) {
+  const ul = $('foot-list');
+  ul.textContent = '';
+  if (!list.length) { ul.append(el('li', 'foot-empty', '아직 아무도 없어요. 첫 발자국을 남겨 주세요!')); return; }
+  list.forEach((f, i) => {
+    const li = el('li', fresh && i === 0 ? 'is-new' : '');
+    li.append(el('span', '', `${f.nick}님이 다녀갔어요`), el('small', '', ago(f.at)));
+    ul.append(li);
+  });
+}
+let feet = [];
+loadFootprints()
+  .then((list) => { feet = list; renderFoot(feet); })
+  .catch((err) => { console.warn(err); $('foot-list').innerHTML = '<li class="foot-empty">발자국을 불러오지 못했어요.</li>'; });
+const footDone = () => { $('foot-btn').disabled = true; $('foot-btn').textContent = '오늘 남겼어요'; };
+if (store.footDay === day) footDone();
+$('foot-btn').addEventListener('click', async () => {
+  if (store.footDay === day) return;
+  const name = myName();
+  $('foot-btn').disabled = true;
+  try {
+    await addFootprint(name);
+    store.footDay = day;
+    save();
+    footDone();
+    sfx.done();
+    feet.unshift({ nick: name, at: new Date() });
+    renderFoot(feet.slice(0, 20), true);
+  } catch (err) {
+    console.warn(err);
+    sfx.error();
+    $('foot-btn').disabled = false;
+    $('foot-btn').textContent = '다시 남기기';
+  }
+});
+
+// ===== 탭: 친구 / 답장 노트 =====
+$('diary-title').textContent = `${CONFIG.owner}의 답장 노트`;
+let qnaLoaded = false;
+function renderQna(list) {
+  const box = $('qna-list');
+  box.textContent = '';
+  $('qna-count').textContent = `전체 ${list.length}개`;
+  if (!list.length) { box.append(el('p', 'qna-empty', '아직 공개된 답장이 없어요. 곧 채워질 거예요!')); return; }
+  list.forEach((x, i) => {
+    const card = el('article', 'page-card');
+    const head = el('header', 'pc-head');
+    head.append(el('b', '', 'Q&A'), el('span', 'pc-no', `No.${list.length - i}`));
+    const q = el('p', 'pc-q');
+    q.append(el('span', 'lbl', 'Q.'), document.createTextNode(x.q), el('span', 'pc-from', `from. ${x.from || '익명'}`));
+    const a = el('div', 'pc-a');
+    a.innerHTML = `<span class="av">${ownerImg()}</span>`;
+    const ap = el('p');
+    ap.append(el('span', 'lbl', 'A.'), document.createTextNode(x.a), el('small', '', `${CONFIG.owner}의 답장`));
+    a.append(ap);
+    card.append(head, q, a);
+    box.append(card);
+  });
+  $('qna-end').hidden = false;
+  if (list.length > (store.qnaSeen || 0)) $('qna-new').hidden = false;
+}
+const qnaOpenTime = new Date(CONFIG.qnaOpenAt).getTime();
+let lockTimer = 0;
+function showLocked() {
+  const left = qnaOpenTime - Date.now();
+  if (left <= 0) { clearInterval(lockTimer); lockTimer = 0; loadDiary(); return; }
+  const d = Math.floor(left / 86400000);
+  const h = Math.floor(left / 3600000) % 24;
+  const m = Math.floor(left / 60000) % 60;
+  const sec = Math.floor(left / 1000) % 60;
+  const pad = (n) => String(n).padStart(2, '0');
+  $('qna-count').textContent = `D-${d + 1}`;
+  const box = $('qna-list');
+  if (!box.querySelector('.qna-lock')) {
+    box.textContent = '';
+    const card = el('div', 'qna-lock');
+    card.innerHTML = `<span class="lock-av">${ownerImg()}</span>`;
+    card.append(
+      el('p', 'lock-title', `답장 노트는 ${CONFIG.qnaOpenLabel}부터 열람 가능해요`),
+      el('p', 'lock-sub', '그때까지 쪽지 많이 보내 주세요 ♡'),
+      el('p', 'lock-clock'),
+    );
+    box.append(card);
+  }
+  box.querySelector('.lock-clock').textContent = `열리기까지 ${d}일 ${pad(h)}:${pad(m)}:${pad(sec)}`;
+}
+function loadDiary() {
+  if (Date.now() < qnaOpenTime) {
+    showLocked();
+    if (!lockTimer) lockTimer = setInterval(showLocked, 1000);
+    return;
+  }
+  loadQna()
+    .then((list) => { qnaLoaded = true; renderQna(list); window.__qnaCount = list.length; })
+    .catch((err) => { console.warn(err); $('qna-list').innerHTML = '<p class="qna-empty">답장을 불러오지 못했어요.</p>'; });
+}
+loadDiary();
+document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => {
+  const k = t.dataset.tab;
+  document.querySelectorAll('.tab').forEach((b) => { b.classList.toggle('on', b === t); b.setAttribute('aria-selected', String(b === t)); });
+  $('tab-friends').hidden = k !== 'friends';
+  $('tab-qna').hidden = k !== 'qna';
+  sfx.tap();
+  if (k === 'qna') {
+    if (!qnaLoaded) loadDiary();
+    $('qna-new').hidden = true;
+    if (window.__qnaCount != null) { store.qnaSeen = window.__qnaCount; save(); }
+  }
+}));
+
+// ===== 접속 화면 =====
+$('splash-logo').innerHTML = pix('cloud', 5);
+$('login-nick').maxLength = CONFIG.nickMax;
+$('login-nick').value = store.nick;
+$('auto-login').checked = !!store.autoLogin;
+const CONN = ['서버에 접속하는 중', '친구 목록 불러오는 중', `${CONFIG.owner}님 찾는 중`];
+async function connect() {
+  $('login-form').hidden = true;
+  $('connecting').hidden = false;
+  const t = $('conn-text');
+  for (let i = 0; i < CONN.length; i++) {
+    t.textContent = CONN[i];
+    $('conn-fill').style.width = `${((i + 1) / (CONN.length + 1)) * 100}%`;
+    bloop(500 + i * 120, 700 + i * 160, 0.08, 0.06);
+    await wait(store.autoLogin ? 380 : 520);
+  }
+  $('conn-fill').style.width = '100%';
+  t.textContent = '접속 완료!';
+  t.classList.add('done');
+  sfx.open();
+  await wait(450);
+  $('page-login').classList.add('leaving');
+  await wait(380);
+  $('page-login').hidden = true;
+  showList();
+}
+$('login-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  store.nick = $('login-nick').value.trim().slice(0, CONFIG.nickMax);
+  store.autoLogin = $('auto-login').checked;
+  save();
+  showNick(!store.nick);
+  $('login-nick').blur();
+  connect();
+});
+if (store.autoLogin) connect();
