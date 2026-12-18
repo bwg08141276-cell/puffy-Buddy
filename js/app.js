@@ -380,10 +380,26 @@ $('bgm-next').addEventListener('click', () => { sfx.tap(); bgm.change(1); });
 
 // ===== 오늘의 운세 =====
 function showLuck(l) {
-  $('luck-box').innerHTML = '';
-  const r = el('p', 'luck-result');
-  r.append(el('b', '', l.grade), document.createTextNode(l.text), el('small', '', `행운의 물건: ${l.item}`));
-  $('luck-box').append(r);
+  const box = $('luck-box');
+  box.innerHTML = '';
+  box.closest('.luck').classList.add('done');
+  const star = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
+  const d = new Date(`${l.day}T12:00:00+09:00`);
+  const wd = '일월화수목금토'[d.getUTCDay()];
+  const r = el('div', 'luck-result');
+  const head = el('div', 'lk-head');
+  head.append(el('span', 'lk-date', `${l.day.replaceAll('-', '.')} (${wd})`), el('b', 'lk-grade', l.grade), el('span', 'lk-score', `${l.total}점`));
+  const fields = el('ul', 'lk-fields');
+  l.fields.forEach((f) => {
+    const li = el('li');
+    li.append(el('span', 'lk-name', f.name), el('span', 'lk-star', star(f.s)), el('span', 'lk-line', f.text));
+    fields.append(li);
+  });
+  const lucky = el('dl', 'lk-lucky');
+  [['색', l.lucky.color], ['숫자', String(l.lucky.num)], ['시간', l.lucky.time], ['방향', l.lucky.dir], ['장소', l.lucky.place], ['물건', l.lucky.item]]
+    .forEach(([k, v]) => { const w = el('div'); w.append(el('dt', '', k), el('dd', '', v)); lucky.append(w); });
+  r.append(head, el('p', 'lk-text', l.text), fields, el('p', 'lk-sub', '오늘의 행운'), lucky);
+  box.append(r);
   $('luck-btn').disabled = true;
   $('luck-btn').textContent = '내일 또 뽑아요';
 }
