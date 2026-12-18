@@ -13,7 +13,7 @@ service cloud.firestore {
     function validNote(d) {
       return d.keys().hasOnly(["text", "nickname", "createdAt", "read"])
         && d.keys().hasAll(["text", "nickname", "createdAt", "read"])
-        && d.text is string && d.text.size() >= 2 && d.text.size() <= 400
+        && d.text is string && d.text.size() >= 2 && d.text.size() <= 1200
         && d.nickname is string && d.nickname.size() <= 24
         && d.createdAt == request.time
         && d.read == false;

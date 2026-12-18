@@ -6,7 +6,7 @@ export const CONFIG = {
   todayLine: '어서 와요, 쪽지는 언제나 열려 있어요 ♡', // 첫 화면 NOTICE 줄에 흐르는 글
   ownerPhoto: 'images/dodge.png', // 닷지♡ 프로필 사진 (정사각형)
   mood: '설렘',        // 오늘의 기분 (설렘, 행복, 졸림, 바쁨, 우울, 신남 중 하나)
-  maxLength: 300,      // 쪽지 최대 글자 수
+  maxLength: 1000,     // 쪽지 최대 글자 수
   nickMax: 12,         // 보내는 이 이름 최대 글자 수
   cooldownSec: 30,     // 쪽지 보낸 뒤 다음 쪽지까지 기다리는 시간
   dailyLimit: 10,
