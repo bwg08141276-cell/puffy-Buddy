@@ -55,6 +55,35 @@ export const TRACKS = [
     jingle: true,
     bass: ['G2', 'E2', 'C2', 'D2', 'B1', 'E2', 'A1', 'D2', 'G2', 'G2', 'C2', 'C2', 'B1', 'E2', 'A1', 'G2'],
   },
+{
+    // 천사·몽글·아련: 하프 종소리 + 메아리
+    title: '구름 계단을 오르면',
+    bpm: 66,
+    wave: 'sine',
+    leadVol: 0.06,
+    leadLen: 1.9,
+    leadAttack: 0.06,
+    vibrato: 0.006,
+    echo: true,
+    leadBell: 0.006,
+    padWave: 'sine',
+    padVol: 0.024,
+    bells: 'harp',
+    bassVol: 0.05,
+    lead: [
+      'F#5 - - - A5 - E5 -', 'E5 - - C#5 - - A4 -', 'D5 - F#5 - B5 - A5 F#5', 'A5 - - - - - G5 F#5',
+      'G5 - - B4 E5 - G5 -', 'F#5 - E5 - C#5 - A4 -', 'B4 - D5 - F#5 - B5 A5', 'A5 - - - - - - -',
+      'B5 - - A5 F#5 - D5 -', 'C#6 - - B5 A5 - E5 -', 'A5 - G5 F#5 E5 - C#5 -', 'D5 - - - F#5 - A5 -',
+      'B5 - - - A5 G5 F#5 E5', 'F#5 - E5 - C#5 - A4 -', 'D5 - F#5 - A5 - D6 -', 'D6 - - - - - - -',
+    ],
+    chords: [
+      'D3 F#3 A3 C#4', 'A2 C#3 E3 A3', 'B2 D3 F#3 A3', 'G2 B2 D3 F#3',
+      'E3 G3 B3 D4', 'F#3 A3 C#4 E4', 'G2 B2 D3 F#3', 'A2 D3 E3 A3',
+      'G2 B2 D3 F#3', 'A2 C#3 E3 A3', 'F#3 A3 C#4 E4', 'B2 D3 F#3 A3',
+      'E3 G3 B3 D4', 'A2 C#3 E3 G3', 'D3 F#3 A3 D4', 'D3 F#3 A3 D4',
+    ],
+    bass: ['D2', 'A1', 'B1', 'G1', 'E2', 'F#2', 'G1', 'A1', 'G1', 'A1', 'F#2', 'B1', 'E2', 'A1', 'D2', 'D2'],
+  },
 ];
 
 const SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
