@@ -130,3 +130,26 @@ export function pix(name, scale = 2, cls = '') {
   });
   return `<svg class="pix ${cls}" viewBox="0 0 ${w} ${h}" width="${w * scale}" height="${h * scale}" shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`;
 }
+
+// 접속 화면 구름: 표정만 바꿔 그려요
+const FACES = {
+  normal: { k: [[5, 5], [5, 6], [12, 5], [12, 6], [8, 7], [9, 7]] },
+  blink: { k: [[4, 6], [5, 6], [12, 6], [13, 6], [8, 7], [9, 7]] },
+  focus: { k: [[4, 6], [5, 6], [6, 6], [11, 6], [12, 6], [13, 6], [8, 7], [9, 7], [8, 8], [9, 8]] },
+  lookL: { k: [[4, 5], [4, 6], [11, 5], [11, 6], [8, 8]] },
+  lookR: { k: [[6, 5], [6, 6], [13, 5], [13, 6], [9, 8]] },
+  wow: { k: [[5, 5], [6, 5], [5, 6], [6, 6], [12, 5], [13, 5], [12, 6], [13, 6], [8, 8], [9, 8], [8, 7], [9, 7]], s: [[5, 5], [12, 5]] },
+  happy: { k: [[4, 6], [5, 5], [6, 6], [11, 6], [12, 5], [13, 6], [7, 7], [10, 7], [8, 8], [9, 8]], P: [[8, 7], [9, 7]] },
+};
+export function cloudFace(kind = 'normal', scale = 5) {
+  const rows = ART.cloud.map((r) => [...r]);
+  // 원래 얼굴 지우기
+  [[5, 5], [5, 6], [12, 5], [12, 6], [8, 7], [9, 7]].forEach(([x, y]) => { rows[y][x] = 'w'; });
+  const f = FACES[kind] || FACES.normal;
+  for (const [ch, pts] of Object.entries(f)) pts.forEach(([x, y]) => { rows[y][x] = ch; });
+  if (kind === 'happy') { rows[7][3] = rows[7][4] = rows[7][14] = rows[7][15] = 'P'; }
+  const h = rows.length, w = rows[0].length;
+  let rects = '';
+  rows.forEach((row, y) => row.forEach((ch, x) => { if (ch !== '.' && PAL[ch]) rects += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${PAL[ch]}"/>`; }));
+  return `<svg class="pix" viewBox="0 0 ${w} ${h}" width="${w * scale}" height="${h * scale}" shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`;
+}

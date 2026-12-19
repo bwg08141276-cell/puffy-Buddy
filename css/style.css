@@ -667,3 +667,11 @@ button { cursor: pointer; }
 .me-stamp.fresh { animation: pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1); color: #fff; background: #2a9d6f; }
 .foot-list li .fa { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .foot-list li .fa svg { flex: none; width: 20px; height: 20px; border-radius: 4px; }
+
+/* 접속 완료: 구름이 폴짝 + 반짝 */
+.splash-logo.yay { animation: yay 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) 2, float 2.6s ease-in-out 1s infinite; }
+@keyframes yay { 0% { transform: translateY(0) scale(1); } 40% { transform: translateY(-14px) scale(1.06, 0.96); } 100% { transform: translateY(0) scale(1); } }
+.splash-logo.yay::before, .splash-logo.yay::after { content: '♡'; position: absolute; top: -6px; font-size: 18px; color: #ffd1e3; text-shadow: 1px 1px 0 var(--blue-dd); animation: heart 0.9s ease-out forwards; }
+.splash-logo.yay::before { left: -14px; }
+.splash-logo.yay::after { right: -14px; animation-delay: 0.15s; }
+@keyframes heart { from { opacity: 0; transform: translateY(6px) scale(0.6); } 40% { opacity: 1; } to { opacity: 0; transform: translateY(-18px) scale(1.1); } }

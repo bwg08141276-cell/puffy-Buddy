@@ -1,6 +1,6 @@
 // ===== Puffy Buddy: 친구 목록, 대화창, 쪽지 보내기 =====
 import { CONFIG, EMOTES, GREETING } from './config.js';
-import { pix } from './pixels.js';
+import { pix, cloudFace } from './pixels.js';
 import { bgm } from './bgm.js';
 import { todayFortune, drawFortune, todayKey } from './fortune.js';
 import { loadAv, attendToday, avatarOf } from './avatar-store.js';
@@ -655,7 +655,16 @@ document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () 
 }));
 
 // ===== 접속 화면 =====
-$('splash-logo').innerHTML = pix('cloud', 5);
+// 구름 표정: 기다릴 땐 깜빡깜빡, 접속하는 동안 바뀌어요
+let cloudMood = 'normal';
+const face = (k) => { cloudMood = k; $('splash-logo').innerHTML = cloudFace(k, 5); };
+face('normal');
+const blinker = setInterval(() => {
+  if (cloudMood !== 'normal' || $('page-login').hidden) return;
+  $('splash-logo').innerHTML = cloudFace('blink', 5);
+  setTimeout(() => { if (cloudMood === 'normal') $('splash-logo').innerHTML = cloudFace('normal', 5); }, 140);
+}, 2600);
+let looker = 0;
 $('login-nick').maxLength = CONFIG.nickMax;
 $('login-nick').value = store.nick;
 $('auto-login').checked = !!store.autoLogin;
@@ -666,10 +675,17 @@ async function connect() {
   const t = $('conn-text');
   for (let i = 0; i < CONN.length; i++) {
     t.textContent = CONN[i];
+    clearInterval(looker);
+    if (i === 0) face('focus');
+    if (i === 1) { let l = 0; face('lookL'); looker = setInterval(() => face((l = 1 - l) ? 'lookR' : 'lookL'), 200); }
+    if (i === 2) face('wow');
     $('conn-fill').style.width = `${((i + 1) / (CONN.length + 1)) * 100}%`;
     bloop(500 + i * 120, 700 + i * 160, 0.08, 0.06);
     await wait(store.autoLogin ? 380 : 520);
   }
+  clearInterval(looker);
+  face('happy');
+  $('splash-logo').classList.add('yay');
   $('conn-fill').style.width = '100%';
   t.textContent = '접속 완료!';
   t.classList.add('done');
