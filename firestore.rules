@@ -51,6 +51,19 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // 놀이방 순위표: 누구나 TOP 10 보기, 기록 올리기만 가능(고치기 불가), 지우기는 관리자만
+    match /scores/{id} {
+      allow list: if request.query.limit <= 10;
+      allow create: if request.resource.data.keys().hasOnly(["name", "score", "round", "createdAt"])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 12
+        && request.resource.data.score is int
+        && request.resource.data.score >= 0 && request.resource.data.score <= 300
+        && request.resource.data.round in [1, 2]
+        && request.resource.data.createdAt == request.time;
+      allow delete: if isAdmin();
+    }
+
     // 공개 Q&A 다이어리: 누구나 보기, 관리자만 쓰기·고치기·내리기
     match /qna/{id} {
       // 2026-12-24 00:00 (한국 시간)부터 누구나 보기. 그 전엔 관리자만

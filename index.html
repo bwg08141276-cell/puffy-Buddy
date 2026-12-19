@@ -108,6 +108,17 @@
             <span class="badge" id="sent-badge" hidden></span>
           </button>
 
+          <!-- 놀이방 입구 -->
+          <button class="play-door" type="button" id="open-play">
+            <span class="pd-sky" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><img src="images/cat.png" alt=""></span>
+            <span class="pd-text">
+              <b>놀이방 ★</b>
+              <small>❄ 눈송이 받기 · 2라운드</small>
+              <small class="pd-top" id="pd-top">순위표 불러오는 중…</small>
+            </span>
+            <span class="pd-go">GO ▶</span>
+          </button>
+
           <div class="widgets">
             <!-- BGM 플레이어 -->
             <section class="widget bgm" aria-label="BGM 플레이어">
@@ -187,7 +198,8 @@
         </form>
       </section>
 
-      <div class="bubbles" id="bubbles" aria-hidden="true"></div>
+        <div class="play-page" id="play-page" hidden><iframe id="play-frame" title="놀이방"></iframe></div>
+    <div class="bubbles" id="bubbles" aria-hidden="true"></div>
     </div>
 
     <div class="phone-bottom" aria-hidden="true"><span class="brand">puffy</span></div>

@@ -50,3 +50,17 @@ export async function loadQna() {
   const snap = await fs.getDocs(q);
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
+
+// 놀이방 순위표: 점수 높은 순으로 10개
+export async function loadScores() {
+  const { db, fs } = await load();
+  const q = fs.query(fs.collection(db, 'scores'), fs.orderBy('score', 'desc'), fs.limit(10));
+  const snap = await fs.getDocs(q);
+  return snap.docs.map((d) => ({ id: d.id, name: d.data().name, score: d.data().score, round: d.data().round }));
+}
+
+export async function addScore(name, score, round) {
+  const { db, fs } = await load();
+  const ref = await fs.addDoc(fs.collection(db, 'scores'), { name, score, round, createdAt: fs.serverTimestamp() });
+  return ref.id;
+}

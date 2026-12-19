@@ -3,7 +3,7 @@ import { CONFIG, EMOTES, GREETING } from './config.js';
 import { pix } from './pixels.js';
 import { bgm } from './bgm.js';
 import { todayFortune, drawFortune, todayKey } from './fortune.js';
-import { countVisit, loadFootprints, addFootprint, loadQna } from './live.js';
+import { countVisit, loadFootprints, addFootprint, loadQna, loadScores } from './live.js';
 
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -571,3 +571,26 @@ $('login-form').addEventListener('submit', (e) => {
   connect();
 });
 if (store.autoLogin) connect();
+
+// ===== 놀이방 =====
+async function showTopScore() {
+  try {
+    const list = await loadScores();
+    $('pd-top').textContent = list.length ? `지금 1위 · ${list[0].name} ${list[0].score}점` : '아직 1위가 없어요! 첫 기록 도전';
+  } catch (err) {
+    console.warn(err);
+    $('pd-top').textContent = '눈송이 받고 순위표에 이름 올리기';
+  }
+}
+showTopScore();
+$('open-play').addEventListener('click', () => {
+  sfx.open();
+  if (bgm.playing) { bgm.stop(); $('bgm-state').textContent = '잠깐 멈춤'; }
+  if (!$('play-frame').src) $('play-frame').src = 'play.html';
+  $('play-page').hidden = false;
+});
+window.addEventListener('message', (e) => {
+  if (e.source !== $('play-frame').contentWindow) return;
+  if (e.data === 'close-play') { sfx.back(); $('play-page').hidden = true; showTopScore(); }
+  if (e.data === 'scores-updated') showTopScore();
+});

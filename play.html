@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>놀이방 ★ · Puffy Buddy</title>
+<style>
+@font-face { font-family: 'Galmuri11'; src: url('fonts/Galmuri11.woff2') format('woff2'); font-weight: 400; }
+@font-face { font-family: 'Galmuri11'; src: url('fonts/Galmuri11-Bold.woff2') format('woff2'); font-weight: 700; }
+:root {
+  --ink: #1b2a5c; --ink-soft: #5d6f9e; --blue: #2f6fd6; --blue-d: #1d4fa8; --blue-dd: #143a80;
+  --sky: #9fd0ff; --sky-l: #e3f2ff; --ice: #f4faff; --mint: #8fe3d0; --pink: #ffb3d1; --pink-d: #f27fae;
+  --gloss: linear-gradient(rgba(255,255,255,0.55), rgba(255,255,255,0.12) 48%, rgba(255,255,255,0) 52%);
+  --font: 'Galmuri11', 'Apple SD Gothic Neo', sans-serif;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; }
+body { font: 13px/1.5 var(--font); color: var(--ink); background: #cfe6ff; display: grid; place-items: center; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.phone { width: min(390px, 100vw); height: min(780px, 100dvh); display: flex; flex-direction: column; overflow: hidden; background: var(--ice); border: 3px solid var(--ink); border-radius: 22px; box-shadow: 6px 6px 0 rgba(27,42,92,0.2); }
+@media (max-width: 520px) { .phone { width: 100vw; height: 100dvh; border: 0; border-radius: 0; box-shadow: none; } }
+.appbar { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 12px; color: #fff; background: var(--gloss), linear-gradient(#5aa2ff, var(--blue)); border-bottom: 2px solid var(--blue-dd); text-shadow: 1px 1px 0 rgba(10,30,80,0.5); }
+.appbar b { flex: 1; font-size: 16px; }
+.snd { padding: 3px 8px; border: 2px solid var(--blue-dd); border-radius: 8px; font-size: 11px; font-weight: 700; color: #fff; background: rgba(255,255,255,0.2); }
+.snd.off { opacity: 0.6; }
+.back { width: 34px; height: 30px; border: 2px solid var(--blue-dd); border-radius: 8px; color: #fff; background: rgba(255,255,255,0.2); }
+.phone { width: 100vw !important; height: 100dvh !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+.appbar small { font-size: 10px; opacity: 0.9; }
+.memo { flex: none; margin: 0; padding: 6px 12px; font-size: 11px; color: #dff2ff; background: var(--ink); }
+.tabs { flex: none; display: grid; grid-template-columns: 1fr 1fr; border-bottom: 2px solid var(--ink); }
+.tab { padding: 9px 0; border: 0; background: var(--sky-l); font-weight: 700; color: var(--ink-soft); }
+.tab.on { background: #fff; color: var(--blue-d); box-shadow: inset 0 -3px 0 var(--blue); }
+.pane { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 10px; gap: 8px; }
+.pane[hidden] { display: none; }
+.hud { flex: none; display: flex; gap: 6px; }
+.hud span { flex: 1; min-width: 0; padding: 4px 6px; border: 2px solid var(--ink); border-radius: 8px; background: #fff; text-align: center; font-size: 11px; }
+.hud b { display: block; font-size: 15px; color: var(--blue-d); }
+.stage { position: relative; flex: 1; min-height: 0; border: 2px solid var(--ink); border-radius: 12px; overflow: hidden; background: linear-gradient(#1d2f6b, #3a5aa8 70%, #7fa8e8); touch-action: none; }
+canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.overlay { position: absolute; inset: 0; display: grid; place-content: center; gap: 10px; text-align: center; color: #fff; background: rgba(20,32,80,0.55); text-shadow: 1px 1px 0 rgba(0,0,0,0.4); padding: 16px; }
+.overlay[hidden] { display: none; }
+.overlay h2 { margin: 0; font-size: 18px; }
+.overlay p { margin: 0; font-size: 12px; line-height: 1.6; }
+.big { min-height: 46px; padding: 0 22px; border: 2px solid var(--blue-dd); border-radius: 12px; color: #fff; font-weight: 700; font-size: 15px; text-shadow: 1px 1px 0 rgba(10,30,80,0.5); background: var(--gloss), linear-gradient(#5aa2ff, var(--blue)); }
+.big:active { transform: translateY(1px); }
+.legend { flex: none; margin: 0; font-size: 11px; color: var(--ink-soft); text-align: center; }
+
+/* 결과 · 순위표 */
+.post { display: flex; gap: 6px; justify-content: center; }
+.post input { width: 150px; min-height: 40px; padding: 0 10px; border: 2px solid var(--ink); border-radius: 10px; font: 16px var(--font); color: var(--ink); }
+.big.small { min-height: 40px; padding: 0 14px; font-size: 13px; }
+.rank-head { flex: none; display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border: 2px solid var(--ink); border-radius: 10px; color: #fff; font-size: 11px; background: var(--gloss), linear-gradient(90deg, var(--blue-d), #5aa2ff); text-shadow: 1px 1px 0 rgba(10,30,80,0.4); }
+.rank-head b { font-size: 13px; }
+.rank { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.rank li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; }
+.rank .no { flex: none; width: 40px; text-align: center; font-weight: 700; font-size: 12px; color: var(--ink-soft); }
+.rank .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank b { color: var(--blue-d); }
+.rank .rd { flex: none; padding: 0 6px; border-radius: 99px; font-size: 10px; color: var(--ink-soft); background: var(--sky-l); }
+.rank .rd.clear { color: #fff; background: var(--mint); color: var(--ink); }
+.rank .top .no { padding: 2px 0; border-radius: 99px; color: #fff; }
+.rank .top1 { background: #fff8d6; } .rank .top1 .no { background: #e0a800; }
+.rank .top2 { background: #f1f4fa; } .rank .top2 .no { background: #8f9bb3; }
+.rank .top3 { background: #fdeee4; } .rank .top3 .no { background: #c97a4a; }
+.rank .mine { box-shadow: 0 0 0 2px var(--pink-d); }
+.rank .mine .nm::after { content: ' (나)'; color: var(--pink-d); font-size: 11px; }
+.rank .empty { justify-content: center; border-style: dashed; color: var(--ink-soft); font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <header class="appbar"><button class="back" type="button" id="back" aria-label="뒤로">◀</button><b>놀이방 ★</b><button class="snd" type="button" id="snd" aria-label="게임 음악 끄기">♪ ON</button></header>
+  <nav class="tabs">
+    <button class="tab on" type="button" data-tab="snow">❄ 눈송이 받기</button>
+    <button class="tab" type="button" data-tab="rank">♛ 순위표</button>
+  </nav>
+
+  <!-- 1. 눈송이 받기 -->
+  <section class="pane" id="pane-snow">
+    <div class="hud">
+      <span>라운드<b id="rd">1R</b></span>
+      <span>점수<b id="sc">0</b></span>
+      <span>시간<b id="tm">25</b></span>
+      <span>최고<b id="best">0</b></span>
+    </div>
+    <div class="stage" id="stage">
+      <canvas id="cv" width="360" height="480"></canvas>
+      <div class="overlay" id="ov">
+        <h2>❄ 눈송이 받기</h2>
+        <p>화면을 좌우로 문질러서 고양이를 움직여요.<br>눈송이 +1 · 선물 +5 · 고드름은 피하세요! (-3)<br><br>1라운드에서 20점을 넘기면<br>더 어려운 2라운드가 열려요.</p>
+        <button class="big" type="button" id="start">시작하기</button>
+      </div>
+    </div>
+    <p class="legend">라운드마다 25초. 두 라운드 점수를 합쳐서 순위표에 올려요.</p>
+  </section>
+
+  <!-- 순위표 -->
+  <section class="pane" id="pane-rank" hidden>
+    <div class="rank-head"><b>❄ 눈송이 받기 명예의 전당</b><span>TOP 10</span></div>
+    <ol class="rank" id="rank"></ol>
+    <p class="legend">모든 방문자의 기록이 이 순위표에 모여요. 이름은 12자까지, 한 판에 한 번 올릴 수 있어요.</p>
+  </section>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+$('back').addEventListener('click', () => { endGame(true); parent.postMessage('close-play', '*'); });
+// ===== 소리 =====
+let ac = null;
+// 게임 BGM: 코코아가 식기 전에
+const COCOA = {
+  title: '코코아가 식기 전에', bpm: 112, wave: 'triangle', leadVol: 0.06, leadLen: 1.2, leadBell: 0.01, padVol: 0.016, bells: 'odd', jingle: true, bassVol: 0.08,
+  lead: [
+    'A4 C5 F5 - E5 - C5 -', 'D5 - F5 A5 - G5 F5 -', 'Bb4 D5 G5 - F5 - D5 -', 'E5 - G5 - Bb5 - A5 G5',
+    'A5 - - C6 A5 - F5 -', 'E5 - G5 - C5 - E5 -', 'D5 F5 A5 - G5 F5 D5 -', 'C5 - E5 G5 Bb5 - - -',
+    'A5 - F5 - D5 F5 A5 -', 'Bb5 - G5 - D5 - G5 -', 'E5 G5 Bb5 - A5 - G5 -', 'A5 - - - F5 - C5 -',
+    'D5 - F5 - A5 - C6 -', 'Db6 - Bb5 - G5 - F5 -', 'G5 - E5 - C5 - E5 -', 'F5 - - - - - - -',
+  ],
+  chords: [
+    'F3 A3 C4 E4', 'D3 F3 A3 C4', 'G3 Bb3 D4 F4', 'C3 E3 G3 Bb3', 'F3 A3 C4 E4', 'A2 C3 E3 G3', 'Bb2 D3 F3 A3', 'C3 E3 G3 Bb3',
+    'D3 F3 A3 C4', 'G3 Bb3 D4 F4', 'C3 E3 G3 Bb3', 'F3 A3 C4 E4', 'Bb2 D3 F3 A3', 'Bb2 Db3 F3 G3', 'C3 E3 G3 Bb3', 'F3 A3 C4 F4',
+  ],
+  bass: ['F2', 'D2', 'G2', 'C2', 'F2', 'A2', 'Bb1', 'C2', 'D2', 'G2', 'C2', 'F2', 'Bb1', 'Bb1', 'C2', 'F2'],
+};
+let music = null;
+let musicOn = true;
+import('./js/bgm.js').then((m) => {
+  music = m.bgm;
+  const dummy = () => document.createElement('span');
+  music.init({ root: dummy(), name: dummy(), time: dummy(), play: dummy() }, [COCOA]);
+}).catch(() => {});
+function musicPlay() { if (music && musicOn && !music.playing) music.play(); }
+function musicStop() { if (music && music.playing) music.stop(); }
+function audio() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch { ac = null; } return ac; }
+function bloop(f1, f2, dur = 0.12, vol = 0.07, type = 'sine') {
+  const a = audio(); if (!a) return;
+  const t = a.currentTime, o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+function purr(sec = 0.9) {
+  const a = audio(); if (!a) return;
+  const t = a.currentTime, o = a.createOscillator(), g = a.createGain(), l = a.createOscillator(), lg = a.createGain();
+  o.type = 'triangle'; o.frequency.value = 70;
+  l.frequency.value = 24; lg.gain.value = 0.05;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.06, t + 0.1); g.gain.setValueAtTime(0.06, t + sec - 0.2); g.gain.exponentialRampToValueAtTime(0.0001, t + sec);
+  l.connect(lg).connect(g.gain);
+  o.connect(g).connect(a.destination); o.start(t); l.start(t); o.stop(t + sec); l.stop(t + sec);
+}
+const KEY = 'puffy-buddy:play';
+const save = JSON.parse(localStorage.getItem(KEY) || '{}');
+const store = () => localStorage.setItem(KEY, JSON.stringify(save));
+
+$('snd').addEventListener('click', () => {
+  musicOn = !musicOn;
+  $('snd').textContent = musicOn ? '♪ ON' : '♪ OFF';
+  $('snd').classList.toggle('off', !musicOn);
+  $('snd').setAttribute('aria-label', musicOn ? '게임 음악 끄기' : '게임 음악 켜기');
+  if (musicOn && running) musicPlay(); else musicStop();
+});
+// ===== 탭 =====
+document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('on', b === t));
+  $('pane-snow').hidden = t.dataset.tab !== 'snow';
+  $('pane-rank').hidden = t.dataset.tab !== 'rank';
+  if (t.dataset.tab !== 'snow') endGame(true);
+  bloop(700, 900, 0.06, 0.04);
+}));
+
+// ===== 1. 눈송이 받기 =====
+const cv = $('cv'), g = cv.getContext('2d');
+g.setTransform(2, 0, 0, 2, 0, 0);
+g.imageSmoothingEnabled = true;
+g.imageSmoothingQuality = 'high';
+const W = 180, H = 240;
+const catImg = new Image(); catImg.src = 'images/cat.png';
+// 아이템 그림 (사용자가 보내 준 그림을 잘라 64px로 맞춤)
+const S = 14; // 화면에 그릴 크기(모두 같음)
+const IMG = {};
+['snow', 'gift', 'ice'].forEach((k) => {
+  IMG[k] = [1, 2, 3, 4, 5].map((n) => { const im = new Image(); im.src = `images/items/${k}${n}.png`; return im; });
+});
+function sprite(it) {
+  const im = IMG[it.type][it.v5];
+  if (im.complete && im.naturalWidth) g.drawImage(im, it.x, it.y, S, S);
+}
+const bg = Array.from({ length: 40 }, () => ({ x: Math.random() * W, y: Math.random() * H, v: 6 + Math.random() * 10 }));
+const ROUNDS = [
+  { sec: 25, speed: [1, 1.5], spawn: 0.45, gift: 0.12, ice: 0.18, wind: 0, goal: 20 },
+  { sec: 25, speed: [1.7, 2.5], spawn: 0.32, gift: 0.1, ice: 0.36, wind: 26, goal: 0 },
+];
+let cat = { x: W / 2, w: 30, h: 44 }, items = [], score = 0, left = 0, running = false, last = 0, spawn = 0, pops = [], raf = 0, round = 0, clock = 0;
+$('best').textContent = save.best || 0;
+
+function drawScene(dt) {
+  g.clearRect(0, 0, W, H);
+  g.imageSmoothingEnabled = true;
+  g.fillStyle = 'rgba(255,255,255,0.5)';
+  const drift = round === 1 && running ? Math.sin(clock * 0.9) * 30 : 0;
+  bg.forEach((s) => { s.y += s.v * dt; s.x += drift * dt; if (s.y > H) s.y = -2; if (s.x > W) s.x = 0; if (s.x < 0) s.x = W; g.fillRect(s.x | 0, s.y | 0, 1, 1); });
+  g.fillStyle = '#eef6ff'; g.fillRect(0, H - 10, W, 10);
+  g.fillStyle = '#ffffff'; for (let x = 0; x < W; x += 12) g.fillRect(x, H - 12, 8, 2);
+  items.forEach((it) => sprite(it));
+  g.imageSmoothingEnabled = false;
+  if (catImg.complete) g.drawImage(catImg, Math.round(cat.x - cat.w / 2), H - 10 - cat.h, cat.w, cat.h);
+  pops.forEach((p) => { g.fillStyle = p.c; g.font = '8px Galmuri11'; g.fillText(p.t, p.x, p.y); });
+  if (running && round === 1) { g.fillStyle = 'rgba(191,232,255,0.8)'; g.font = '8px Galmuri11'; g.fillText(Math.sin(clock * 0.9) > 0 ? '바람 →' : '← 바람', 6, 12); }
+}
+function loop(t) {
+  const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t;
+  if (running) {
+    const R = ROUNDS[round];
+    left -= dt; spawn -= dt; clock += dt;
+    const k = 1 - left / R.sec;
+    const speed = R.speed[0] + (R.speed[1] - R.speed[0]) * k;
+    if (spawn <= 0) {
+      const r = Math.random();
+      items.push({ type: r < R.gift ? 'gift' : r < R.gift + R.ice ? 'ice' : 'snow', x: 2 + Math.random() * (W - S - 4), y: -S, v5: Math.floor(Math.random() * 5), v: (40 + Math.random() * 30) * speed, ph: Math.random() * 6 });
+      spawn = R.spawn / speed;
+    }
+    items.forEach((it) => {
+      it.y += it.v * dt;
+      if (R.wind) { it.x += (Math.sin(clock * 0.9) * R.wind + Math.sin(clock * 3 + it.ph) * 14) * dt; it.x = Math.max(0, Math.min(W - S, it.x)); }
+    });
+    items = items.filter((it) => {
+      const hit = it.y + S > H - 10 - cat.h + 14 && it.y < H - 10 && Math.abs(it.x + S / 2 - cat.x) < cat.w / 2 + 3;
+      if (hit) {
+        const pts = it.type === 'gift' ? 5 : it.type === 'ice' ? -3 : 1;
+        score = Math.max(0, score + pts);
+        pops.push({ t: pts > 0 ? `+${pts}` : `${pts}`, x: it.x, y: H - 10 - cat.h, life: 0.6, c: pts > 0 ? '#ffe066' : '#bfe8ff' });
+        if (pts > 0) bloop(600 + pts * 60, 1100 + pts * 80, 0.1, 0.06); else bloop(300, 140, 0.2, 0.07, 'triangle');
+        return false;
+      }
+      return it.y < H;
+    });
+    $('sc').textContent = score;
+    $('tm').textContent = Math.max(0, Math.ceil(left));
+    if (left <= 0) roundOver();
+  }
+  pops.forEach((p) => { p.life -= dt; p.y -= 20 * dt; });
+  pops = pops.filter((p) => p.life > 0);
+  drawScene(dt);
+  raf = requestAnimationFrame(loop);
+}
+function playRound(n) {
+  audio();
+  round = n; items = []; pops = []; left = ROUNDS[n].sec; spawn = 0; clock = 0; cat.x = W / 2;
+  if (n === 0) score = 0;
+  $('rd').textContent = `${n + 1}R`;
+  $('ov').hidden = true;
+  running = true;
+  musicPlay();
+  bloop(500, 1000, 0.15, 0.06);
+}
+function startGame() { playRound(0); }
+function roundOver() {
+  running = false;
+  musicStop();
+  if (round === 0 && score >= ROUNDS[0].goal) {
+    $('ov').innerHTML = `<h2>1라운드 통과! ★</h2><p>지금까지 <b>${score}</b>점<br>2라운드는 바람이 불고, 더 빠르고,<br>고드름이 훨씬 많아요. 조심!</p><button class="big" type="button" id="next">2라운드 시작</button>`;
+    $('next').addEventListener('click', () => playRound(1));
+    $('ov').hidden = false;
+    [0, 0.12, 0.24, 0.36].forEach((d, i) => setTimeout(() => bloop(600 + i * 150, 900 + i * 150, 0.12, 0.06), d * 1000));
+    return;
+  }
+  endGame(false, round === 1);
+}
+function endGame(quiet, cleared) {
+  musicStop();
+  if (quiet) { if (running) { running = false; $('ov').hidden = false; } return; }
+  const best = save.best || 0;
+  const isBest = score > best;
+  if (isBest) { save.best = score; store(); $('best').textContent = score; }
+  const place = rankOf(score);
+  if (!save.name) { try { save.name = (JSON.parse(localStorage.getItem('puffy-buddy:v1') || '{}').nick || '').slice(0, 12); } catch { /* 없음 */ } }
+  const head = cleared ? '2라운드까지 완주! ★' : `1라운드 탈락.. (${ROUNDS[0].goal}점 필요)`;
+  $('ov').innerHTML = `<h2>${head}</h2><p>최종 점수 <b>${score}</b>점${isBest ? ' · 내 최고 기록!' : ''}${place <= 10 ? ` · 지금 <b>${place}위</b>!` : ''}<br>${score >= 60 ? '눈사람 두 개는 만들겠어요!' : score >= 35 ? '오 꽤 잘하는데요?' : '다시 해 볼까요..?'}</p>
+    <form class="post" id="post"><input id="pname" maxlength="12" placeholder="이름 적기"><button class="big small" type="submit">올리기</button></form>
+    <button class="big" type="button" id="start">다시 하기</button>`;
+  $('start').addEventListener('click', startGame);
+  $('pname').value = save.name || '';
+  const finalScore = score, finalRound = cleared ? 2 : 1;
+  $('post').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = $('pname').value.trim().slice(0, 12);
+    if (!name) { $('pname').focus(); return; }
+    const btn = $('post').querySelector('button');
+    btn.disabled = true; btn.textContent = '올리는 중';
+    try {
+      const live = await import('./js/live.js');
+      const id = await live.addScore(name, finalScore, finalRound);
+      save.name = name;
+      save.mine = (save.mine || []).concat(id).slice(-50);
+      store();
+      await refreshRank();
+      const at = topList.findIndex((x) => x.id === id) + 1;
+      $('post').outerHTML = `<p>순위표에 올렸어요! ${at ? `${at}위 ♡` : '(TOP 10 밖이에요)'}</p>`;
+      bloop(700, 1300, 0.15, 0.06);
+      parent.postMessage('scores-updated', '*');
+    } catch (err) {
+      console.warn(err);
+      btn.disabled = false; btn.textContent = '다시 올리기';
+      bloop(300, 140, 0.2, 0.07, 'triangle');
+    }
+  });
+  $('ov').hidden = false;
+  [0, 0.12, 0.24].forEach((d, i) => setTimeout(() => bloop(600 + i * 200, 900 + i * 200, 0.12, 0.06), d * 1000));
+}
+$('start').addEventListener('click', startGame);
+function moveTo(clientX) {
+  const r = cv.getBoundingClientRect();
+  cat.x = Math.max(cat.w / 2, Math.min(W - cat.w / 2, ((clientX - r.left) / r.width) * W));
+}
+$('stage').addEventListener('pointerdown', (e) => { if (running) moveTo(e.clientX); });
+$('stage').addEventListener('pointermove', (e) => { if (running && (e.pointerType !== 'mouse' || e.buttons || true)) moveTo(e.clientX); });
+raf = requestAnimationFrame(loop);
+
+// ===== 순위표 (Firebase: 모든 방문자가 함께) =====
+let topList = [];
+let rankState = 'loading';
+function rankOf(sc) { return topList.filter((x) => x.score > sc).length + 1; }
+async function refreshRank() {
+  try {
+    const live = await import('./js/live.js');
+    topList = await live.loadScores();
+    rankState = 'ok';
+  } catch (err) {
+    console.warn(err);
+    rankState = 'error';
+  }
+  renderRank();
+}
+function renderRank() {
+  const ol = $('rank');
+  ol.textContent = '';
+  const msg = (t) => { const li = document.createElement('li'); li.className = 'empty'; li.textContent = t; ol.append(li); };
+  if (rankState === 'loading') return msg('불러오는 중…');
+  if (rankState === 'error') return msg('순위표를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.');
+  if (!topList.length) return msg('아직 기록이 없어요. 첫 1위가 되어 보세요!');
+  const mine = save.mine || [];
+  topList.forEach((x, i) => {
+    const li = document.createElement('li');
+    li.className = `${i < 3 ? `top top${i + 1}` : ''}${mine.includes(x.id) ? ' mine' : ''}`;
+    const no = document.createElement('span'); no.className = 'no'; no.textContent = `${i + 1}위`;
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = x.name;
+    const rd = document.createElement('span'); rd.className = `rd${x.round === 2 ? ' clear' : ''}`; rd.textContent = x.round === 2 ? '완주' : '1R';
+    const sc = document.createElement('b'); sc.textContent = `${x.score}점`;
+    li.append(no, nm, rd, sc);
+    ol.append(li);
+  });
+}
+renderRank();
+refreshRank();
+document.querySelector('.tab[data-tab=rank]').addEventListener('click', refreshRank);
+</script>
+</body>
+</html>
