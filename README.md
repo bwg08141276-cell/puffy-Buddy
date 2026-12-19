@@ -27,3 +27,7 @@
 - 1라운드 25초, 20점 넘으면 2라운드(더 빠르고 바람). 게임 BGM "코코아가 식기 전에".
 - 순위표는 Firestore `scores` {name, score, round, createdAt}. 누구나 TOP 10 보기·올리기, 고치기 불가, 지우기는 관리자만. 점수 0~300, 이름 12자.
 - 아이템 그림: `images/items/{snow,gift,ice}1~5.png`
+
+## 닷지♡ 지금 뭐 해요 · 번호표
+- 관리자 화면 맨 위에서 상태를 바꾸면 Firestore `settings/status` {text(30자), updatedAt} → 사이트에 바로 반영.
+- 번호표 = 쪽지 id 앞 6자리(대문자). 답장 노트 `qna/{쪽지id}` 와 id가 같아서, 번호표로 내 답장만 찾아요.

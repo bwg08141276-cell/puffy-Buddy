@@ -35,6 +35,7 @@ onAuthStateChanged(auth, (user) => {
   $('login-form').hidden = !!user;
   $('box').hidden = !user;
   if (!user) return;
+  watchStatusAdmin();
   const q = query(collection(db, 'notes'), orderBy('createdAt', 'desc'));
   stop = onSnapshot(q, async (snap) => {
     notes = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -60,6 +61,7 @@ function render() {
     <article class="note panel ${n.read ? '' : 'unread'} ${open.has(n.id) ? 'open' : ''}" data-id="${esc(n.id)}">
       <button class="note-btn" type="button">
         <span class="note-head"><span>${n.read ? '' : '<span class="note-new">NEW </span>'}${esc(n.nickname || '익명')}</span><span>${fmt(n.createdAt)}</span></span>
+        <span class="note-code">번호표 ${esc(n.id.slice(0, 6).toUpperCase())}</span>
         <p class="note-text">${esc(n.text)}</p>
       </button>
       <div class="note-foot">
@@ -118,3 +120,26 @@ $('list').addEventListener('click', async (e) => {
   if (n && !n.read) await updateDoc(doc(db, 'notes', id), { read: true }).catch(console.error);
   render();
 });
+
+// ===== 닷지♡ 지금 뭐 해요 =====
+let stopStatus = null;
+function watchStatusAdmin() {
+  if (stopStatus) return;
+  stopStatus = onSnapshot(doc(db, 'settings', 'status'), (snap) => {
+    const t = snap.exists() ? snap.data().text : '';
+    $('status-now').textContent = t ? `지금: ${t}` : '(비어 있어요)';
+  }, (err) => { console.error(err); $('status-now').textContent = '불러오지 못했어요'; });
+}
+async function saveStatus(text) {
+  try {
+    await setDoc(doc(db, 'settings', 'status'), { text, updatedAt: serverTimestamp() });
+    $('status-input').value = '';
+  } catch (err) { console.error(err); alert('바꾸지 못했어요. 보안 규칙을 게시했는지 확인해 주세요.'); }
+}
+$('status-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const t = $('status-input').value.trim().slice(0, 30);
+  if (!t) { $('status-input').focus(); return; }
+  saveStatus(t);
+});
+$('status-clear').addEventListener('click', () => saveStatus(''));

@@ -64,3 +64,12 @@ export async function addScore(name, score, round) {
   const ref = await fs.addDoc(fs.collection(db, 'scores'), { name, score, round, createdAt: fs.serverTimestamp() });
   return ref.id;
 }
+
+// 닷지♡ "지금 뭐 해요": 관리자가 바꾸면 바로 보여요
+export async function watchStatus(cb) {
+  const { db, fs } = await load();
+  return fs.onSnapshot(fs.doc(db, 'settings', 'status'), (snap) => {
+    const d = snap.exists() ? snap.data() : null;
+    cb(d && d.text ? { text: d.text, at: d.updatedAt?.toDate?.() || null } : null);
+  }, (err) => { console.warn(err); cb(null); });
+}

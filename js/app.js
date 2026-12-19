@@ -3,7 +3,7 @@ import { CONFIG, EMOTES, GREETING } from './config.js';
 import { pix } from './pixels.js';
 import { bgm } from './bgm.js';
 import { todayFortune, drawFortune, todayKey } from './fortune.js';
-import { countVisit, loadFootprints, addFootprint, loadQna, loadScores } from './live.js';
+import { countVisit, loadFootprints, addFootprint, loadQna, loadScores, watchStatus } from './live.js';
 
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -189,6 +189,7 @@ function outRow(item, state = 'ok') {
   const meta = el('span', 'meta');
   const st = el('span', 'state');
   meta.append(st, el('span', '', fmtTime(new Date(item.at))));
+  if (item.code) meta.append(el('span', 'code', `번호표 ${item.code}`));
   const bub = el('p', 'bub', item.text);
   row.append(bub, meta);
   log.append(row);
@@ -233,6 +234,23 @@ async function renderLog() {
   [...store.sent].reverse().forEach((s) => outRow(s));
   requestAnimationFrame(scrollEnd);
 }
+
+// ===== 번호표: 쪽지마다 받는 6자리 (쪽지 id 앞 6자리) =====
+const codeOf = (id) => String(id || '').slice(0, 6).toUpperCase();
+function codeCard(code) {
+  const card = el('div', 'code-card');
+  card.append(document.createTextNode('내 쪽지 번호표'), el('b', '', code),
+    document.createTextNode(`${CONFIG.qnaOpenLabel}부터 답장 노트에서 이 번호로 내 답장만 찾아볼 수 있어요`));
+  const copy = el('button', 'mini-btn', '번호 복사');
+  copy.type = 'button';
+  copy.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(code); copy.textContent = '복사됐어요 ✓'; } catch { copy.textContent = code; }
+  });
+  card.append(document.createElement('br'), copy);
+  log.append(card);
+  scrollEnd();
+}
+const myCodes = () => store.sent.map((s) => s.code).filter(Boolean);
 
 // ===== 쪽지 쓰기 =====
 const msg = $('msg');
@@ -285,7 +303,8 @@ async function sendToServer(text, nickname) {
     import('./firebase.js'),
     import('https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js'),
   ]);
-  await fs.addDoc(fs.collection(db, 'notes'), { text, nickname, createdAt: fs.serverTimestamp(), read: false });
+  const ref = await fs.addDoc(fs.collection(db, 'notes'), { text, nickname, createdAt: fs.serverTimestamp(), read: false });
+  return ref.id;
 }
 
 function soapBubbles() {
@@ -321,7 +340,7 @@ $('composer').addEventListener('submit', async (e) => {
 
   let ok = true;
   await Promise.all([
-    sendToServer(item.text, item.nickname).catch((err) => { console.error(err); ok = false; }),
+    sendToServer(item.text, item.nickname).then((id) => { item.code = codeOf(id); }).catch((err) => { console.error(err); ok = false; }),
     wait(700),
   ]);
   busy = false;
@@ -338,8 +357,10 @@ $('composer').addEventListener('submit', async (e) => {
   }
 
   bubble.setState('ok');
+  if (item.code) bubble.row.querySelector('.meta').append(el('span', 'code', `번호표 ${item.code}`));
   sfx.done();
   soapBubbles();
+  if (item.code) codeCard(item.code);
   const today = new Date().toDateString();
   store.dayCount = store.day === today ? store.dayCount + 1 : 1;
   store.day = today;
@@ -356,6 +377,27 @@ $('hompy-pic').innerHTML = ownerImg();
 $('mood').textContent = `${MOODS[CONFIG.mood] || '♡'} ${CONFIG.mood}`;
 $('hompy-intro').textContent = CONFIG.ownerMood;
 $('hompy-chat').addEventListener('click', () => { sfx.open(); showChat(); });
+
+// 닷지♡ 지금 뭐 해요 (관리자가 바꾸면 바로 반영)
+let nowStatus = null;
+function agoText(d) {
+  if (!d) return '';
+  const m = Math.floor((Date.now() - d.getTime()) / 60000);
+  if (m < 1) return '방금';
+  if (m < 60) return `${m}분 전`;
+  if (m < 1440) return `${Math.floor(m / 60)}시간 전`;
+  return `${Math.floor(m / 1440)}일 전`;
+}
+function showStatus() {
+  const s = nowStatus;
+  $('now').hidden = !s;
+  $('owner-mood').textContent = s ? `지금: ${s.text}` : CONFIG.ownerMood;
+  if (!s) return;
+  $('now-text').textContent = s.text;
+  $('now-ago').textContent = agoText(s.at);
+}
+watchStatus((s) => { nowStatus = s; showStatus(); }).catch((err) => console.warn(err));
+setInterval(showStatus, 60000);
 
 const day = todayKey();
 countVisit(day, store.countedDay === day)
@@ -464,15 +506,17 @@ $('foot-btn').addEventListener('click', async () => {
 // ===== 탭: 친구 / 답장 노트 =====
 $('diary-title').textContent = `${CONFIG.owner}의 답장 노트`;
 let qnaLoaded = false;
-function renderQna(list) {
+let allQna = [];
+function renderQna(list, found) {
   const box = $('qna-list');
   box.textContent = '';
-  $('qna-count').textContent = `전체 ${list.length}개`;
-  if (!list.length) { box.append(el('p', 'qna-empty', '아직 공개된 답장이 없어요. 곧 채워질 거예요!')); return; }
-  list.forEach((x, i) => {
+  $('qna-count').textContent = `전체 ${allQna.length}개`;
+  if (!list.length) { box.append(el('p', 'qna-empty', found ? '이 번호표의 답장은 아직 없어요. 공개되면 여기서 보여요!' : '아직 공개된 답장이 없어요. 곧 채워질 거예요!')); $('qna-end').hidden = true; return; }
+  list.forEach((x) => {
+    const i = allQna.indexOf(x);
     const card = el('article', 'page-card');
     const head = el('header', 'pc-head');
-    head.append(el('b', '', 'Q&A'), el('span', 'pc-no', `No.${list.length - i}`));
+    head.append(el('b', '', 'Q&A'), el('span', 'pc-no', `No.${allQna.length - i}`));
     const q = el('p', 'pc-q');
     q.append(el('span', 'lbl', 'Q.'), document.createTextNode(x.q), el('span', 'pc-from', `from. ${x.from || '익명'}`));
     const a = el('div', 'pc-a');
@@ -484,8 +528,41 @@ function renderQna(list) {
     box.append(card);
   });
   $('qna-end').hidden = false;
-  if (list.length > (store.qnaSeen || 0)) $('qna-new').hidden = false;
+  if (!found && list.length > (store.qnaSeen || 0)) $('qna-new').hidden = false;
 }
+
+// 번호표로 내 답장 찾기
+function renderMyCodes() {
+  const box = $('my-codes');
+  box.textContent = '';
+  const codes = myCodes();
+  if (!codes.length) return;
+  box.append(el('span', '', '내 번호표'));
+  codes.slice(0, 8).forEach((c) => {
+    const b = el('button', 'chip', c);
+    b.type = 'button';
+    b.addEventListener('click', () => { $('find-code').value = c; findCode(); });
+    box.append(b);
+  });
+}
+function findCode() {
+  const code = $('find-code').value.trim().toUpperCase().replace(/[^0-9A-Z]/g, '');
+  const m = $('find-msg');
+  m.textContent = '';
+  if (code.length !== 6) { m.textContent = '번호표 6자리를 적어 주세요.'; sfx.error(); return; }
+  if (Date.now() < qnaOpenTime) { m.textContent = `답장 노트는 ${CONFIG.qnaOpenLabel}에 열려요. 그때 이 번호로 다시 찾아 주세요!`; sfx.tap(); return; }
+  if (!qnaLoaded) { m.textContent = '답장을 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요.'; return; }
+  const hits = allQna.filter((x) => String(x.id).toUpperCase().startsWith(code));
+  renderQna(hits, true);
+  m.textContent = hits.length ? `번호표 ${code}의 답장이에요 ♡` : '';
+  const all = el('button', 'mini-btn', '전체 보기');
+  all.type = 'button';
+  all.addEventListener('click', () => { $('find-msg').textContent = ''; $('find-code').value = ''; renderQna(allQna); });
+  m.append(all);
+  if (hits.length) sfx.done(); else sfx.tap();
+}
+$('finder').addEventListener('submit', (e) => { e.preventDefault(); findCode(); });
+renderMyCodes();
 const qnaOpenTime = new Date(CONFIG.qnaOpenAt).getTime();
 let lockTimer = 0;
 function showLocked() {
@@ -505,6 +582,7 @@ function showLocked() {
     card.append(
       el('p', 'lock-title', `답장 노트는 ${CONFIG.qnaOpenLabel}부터 열람 가능해요`),
       el('p', 'lock-sub', '그때까지 쪽지 많이 보내 주세요 ♡'),
+      el('p', 'lock-sub', '쪽지를 보내면 번호표를 받아요. 열리는 날 위에서 번호표로 내 답장만 바로 찾을 수 있어요.'),
       el('p', 'lock-clock'),
     );
     box.append(card);
@@ -518,7 +596,7 @@ function loadDiary() {
     return;
   }
   loadQna()
-    .then((list) => { qnaLoaded = true; renderQna(list); window.__qnaCount = list.length; })
+    .then((list) => { qnaLoaded = true; allQna = list; renderQna(list); window.__qnaCount = list.length; })
     .catch((err) => { console.warn(err); $('qna-list').innerHTML = '<p class="qna-empty">답장을 불러오지 못했어요.</p>'; });
 }
 loadDiary();
@@ -529,6 +607,7 @@ document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () 
   $('tab-qna').hidden = k !== 'qna';
   sfx.tap();
   if (k === 'qna') {
+    renderMyCodes();
     if (!qnaLoaded) loadDiary();
     $('qna-new').hidden = true;
     if (window.__qnaCount != null) { store.qnaSeen = window.__qnaCount; save(); }

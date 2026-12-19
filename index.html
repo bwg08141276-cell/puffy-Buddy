@@ -93,6 +93,7 @@
               <div class="hompy-info">
                 <p class="hompy-mood">오늘의 기분 <span class="mood" id="mood"></span></p>
                 <p class="hompy-intro" id="hompy-intro"></p>
+                <p class="now" id="now" hidden><i></i><span class="now-label">지금</span><span class="now-text" id="now-text"></span><small id="now-ago"></small></p>
                 <button class="mini-btn" type="button" id="hompy-chat">♡ 1:1 쪽지 보내기</button>
               </div>
             </div>
@@ -161,6 +162,15 @@
 
         <div class="list-body qna-body" id="tab-qna" hidden>
           <div class="diary-head"><b id="diary-title"></b><span id="qna-count"></span></div>
+          <form class="finder" id="finder" autocomplete="off">
+            <label class="finder-label" for="find-code">번호표로 내 답장 찾기</label>
+            <div class="finder-row">
+              <input id="find-code" maxlength="6" placeholder="번호표 6자리" autocapitalize="characters" spellcheck="false">
+              <button class="mini-btn" type="submit">찾기</button>
+            </div>
+            <div class="my-codes" id="my-codes"></div>
+            <p class="find-msg" id="find-msg"></p>
+          </form>
           <div class="pages" id="qna-list"><p class="qna-empty">불러오는 중…</p></div>
           <p class="end" id="qna-end" hidden>― 여기까지 읽었어요 ―</p>
         </div>

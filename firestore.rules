@@ -51,6 +51,15 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // 닷지♡ 지금 뭐 해요: 누구나 보기, 관리자만 바꾸기
+    match /settings/status {
+      allow read: if true;
+      allow write: if isAdmin()
+        && request.resource.data.keys().hasOnly(["text", "updatedAt"])
+        && request.resource.data.text is string && request.resource.data.text.size() <= 30
+        && request.resource.data.updatedAt == request.time;
+    }
+
     // 놀이방 순위표: 누구나 TOP 10 보기, 기록 올리기만 가능(고치기 불가), 지우기는 관리자만
     match /scores/{id} {
       allow list: if request.query.limit <= 10;
