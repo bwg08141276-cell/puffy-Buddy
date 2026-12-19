@@ -31,8 +31,24 @@
     .note.open .note-foot { display: flex; }
     .pub-state { margin: 0; font-size: 11px; color: var(--ink-soft); }
     .pub-state .on { color: #2fae6a; }
+    .pub-label { display: block; margin: 8px 0 3px; font-size: 12px; font-weight: 700; }
+    .pub-label small { display: block; font-weight: 400; font-size: 10px; opacity: 0.75; }
+    .answer.pubq { min-height: 60px; background: #fff8fb; }
+    .tag-picks { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 6px 0 2px; font-size: 12px; }
     .answer { width: 100%; min-height: 90px; padding: 8px; border: var(--px) solid var(--ink); border-radius: 8px; font-size: 16px; line-height: 1.5; resize: vertical; }
     .foot-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+    .adm-sec { margin-bottom: 12px; padding: 8px 10px; }
+    .adm-sec summary { font-weight: 700; font-size: 12px; color: var(--blue-d); cursor: pointer; }
+    .adm-sec summary small { font-weight: 400; color: var(--ink-soft); }
+    .adm-form { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+    .adm-form .answer { min-height: 110px; }
+    .kind-picks { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; }
+    .kind-picks i { display: inline-block; width: 10px; height: 10px; border: 1px solid var(--ink); border-radius: 50%; margin-right: 3px; vertical-align: -1px; }
+    .adm-list { margin: 8px 0 0; padding: 0; list-style: none; }
+    .adm-list li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px dashed var(--sky); font-size: 12px; }
+    .adm-list li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .adm-list li small { display: block; font-size: 10px; color: var(--ink-soft); }
+    .adm-list .dot { flex: none; width: 12px; height: 12px; border: 1px solid var(--ink); border-radius: 50%; }
   </style>
 </head>
 <body>
@@ -69,6 +85,20 @@
               <button class="pbtn small" type="button" id="status-clear">지우기</button>
             </div>
           </form>
+          <details class="panel adm-sec" id="mail-sec">
+            <summary>✉ 우체통 편지 보내기 <small id="mail-count"></small></summary>
+            <form class="adm-form" id="mail-form" autocomplete="off">
+              <div class="kind-picks" id="kind-picks"></div>
+              <input class="field-input" id="mail-title-in" maxlength="30" placeholder="편지 제목 (30자까지)">
+              <textarea class="answer" id="mail-body-in" maxlength="1000" placeholder="공지 내용을 적어 주세요 (1000자까지)"></textarea>
+              <button class="pbtn pbtn-main small" type="submit">우체통에 넣기</button>
+            </form>
+            <ul class="adm-list" id="mail-admin-list"></ul>
+          </details>
+          <details class="panel adm-sec" id="card-sec">
+            <summary>✉ 방명록 엽서 관리 <small id="pc-count"></small></summary>
+            <ul class="adm-list" id="card-admin-list"></ul>
+          </details>
           <div id="list"></div>
         </section>
       </main>

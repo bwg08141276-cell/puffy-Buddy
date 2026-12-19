@@ -1,9 +1,11 @@
 // ===== Puffy Buddy: 친구 목록, 대화창, 쪽지 보내기 =====
-import { CONFIG, EMOTES, GREETING } from './config.js';
+import { shrinkPhoto, openViewer } from './photo.js';
+import { CONFIG, EMOTES, GREETING, AUTO_CHAT } from './config.js';
 import { pix, cloudFace } from './pixels.js';
 import { bgm } from './bgm.js';
 import { todayFortune, drawFortune, todayKey } from './fortune.js';
 import { loadAv, attendToday, avatarOf } from './avatar-store.js';
+import { initExtras } from './extras.js';
 import { countVisit, loadFootprints, addFootprint, loadQna, loadScores, watchStatus } from './live.js';
 
 const $ = (id) => document.getElementById(id);
@@ -16,7 +18,7 @@ const len = (s) => [...s].length;
 
 // ----- 이 기기에만 저장되는 것 -----
 const KEY = 'puffy-buddy:v1';
-const store = Object.assign({ sound: true, sent: [], lastSend: 0, day: '', dayCount: 0, visits: 0, nick: '', draft: '' }, JSON.parse(localStorage.getItem(KEY) || '{}'));
+const store = Object.assign({ sound: true, sent: [], bot: [], botSeen: [], lastSend: 0, day: '', dayCount: 0, visits: 0, nick: '', draft: '' }, JSON.parse(localStorage.getItem(KEY) || '{}'));
 const save = () => localStorage.setItem(KEY, JSON.stringify(store));
 store.visits += 1;
 save();
@@ -227,7 +229,25 @@ function outRow(item, state = 'ok') {
   const st = el('span', 'state');
   meta.append(st, el('span', '', fmtTime(new Date(item.at))));
   if (item.code) meta.append(el('span', 'code', `번호표 ${item.code}`));
-  const bub = el('p', 'bub', item.text);
+  const bub = el('div', 'bub');
+  if (item.photos && item.photos.length) {
+    const ph = el('span', `bub-photos n${item.photos.length}`);
+    item.photos.forEach((src) => {
+      const b = el('button', 'bub-photo');
+      b.type = 'button';
+      b.setAttribute('aria-label', '사진 크게 보기');
+      const im = el('img');
+      im.src = src;
+      im.alt = '보낸 사진';
+      b.append(im);
+      b.addEventListener('click', () => openViewer(src));
+      ph.append(b);
+    });
+    bub.append(ph);
+  }
+  else if (item.photoCount) bub.append(el('span', 'bub-gone', `사진 ${item.photoCount}장`));
+  if (item.text) bub.append(el('span', 'bub-text', item.text));
+  if (!item.text && item.photos) bub.classList.add('only-photo');
   row.append(bub, meta);
   log.append(row);
   const setState = (s) => {
@@ -240,36 +260,127 @@ function outRow(item, state = 'ok') {
 const scrollEnd = () => { log.scrollTop = log.scrollHeight; };
 
 let logToken = 0;
+const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+const dayKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+function dayLine(d) {
+  const p = el('div', 'day-line');
+  p.append(el('span', '', `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${WEEK[d.getDay()]}요일`));
+  log.append(p);
+}
+let lastDay = '';
+const dayCheck = (at) => { const d = new Date(at); const k = dayKey(d); if (k !== lastDay) { lastDay = k; dayLine(d); } };
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+// 닷지♡가 '입력 중' 점을 보이다가 한 줄씩 보내요
+async function typeLines(lines, token) {
+  for (let i = 0; i < lines.length; i++) {
+    const typing = inRow('', i === 0);
+    typing.bub.classList.add('typing');
+    typing.bub.innerHTML = '<i></i><i></i><i></i>';
+    scrollEnd();
+    await wait(Math.min(1500, 450 + len(lines[i]) * 28));
+    if (token !== logToken) { typing.row.remove(); return false; }
+    typing.bub.classList.remove('typing');
+    typing.bub.textContent = lines[i];
+    typing.row.classList.add('arrive');
+    bloop(620, 900, 0.07, 0.06);
+    scrollEnd();
+    await wait(260);
+    if (token !== logToken) return false;
+  }
+  return true;
+}
+// 보낸 닷지♡ 말은 기록해 둬서 다음에 열어도 그대로 보여요
+async function botSay(lines, token, tag) {
+  const at = Date.now();
+  dayCheck(at);
+  if (tag) { store.botSeen = [tag, ...store.botSeen].slice(0, 60); }
+  store.bot = [{ at, lines }, ...store.bot].slice(0, 80);
+  save();
+  return typeLines(lines, token);
+}
+// 받침에 맞춰 조사 붙이기
+const batchim = (w) => { const c = w.charCodeAt(w.length - 1); return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 !== 0; };
+const JOSA = { 이: ['이', '가'], 이라도: ['이라도', '라도'], 이다: ['이다', '다'], 은: ['은', '는'], 을: ['을', '를'] };
+// 메뉴는 최근에 나온 건 빼고 골라요
+function pickMenu(list) {
+  const recent = store.recentMenus || [];
+  const fresh = list.filter((m) => !recent.includes(m));
+  const m = pick(fresh.length ? fresh : list);
+  store.recentMenus = [m, ...recent].slice(0, 20);
+  return m;
+}
+function fillLines(set, menus) {
+  const menu = menus && set.some((t) => t.includes('{menu')) ? pickMenu(menus) : '';
+  const year = new Date().getFullYear();
+  return set.map((t) => t
+    .replace(/\{menu:([^}]+)\}/g, (_, j) => menu + (JOSA[j] ? JOSA[j][batchim(menu) ? 0 : 1] : j))
+    .replaceAll('{menu}', menu).replaceAll('{year}', year));
+}
+// 같은 묶음이 연달아 나오지 않게
+function pickSet(id, sets) {
+  const last = (store.lastSet || {})[id];
+  const pool = sets.length > 1 ? sets.filter((_, i) => i !== last) : sets;
+  const set = pick(pool);
+  store.lastSet = { ...(store.lastSet || {}), [id]: sets.indexOf(set) };
+  return set;
+}
+// 지금 열었을 때 닷지♡가 먼저 보낼 말
+async function autoOnOpen(token) {
+  const now = new Date();
+  const today = dayKey(now);
+  const prevDay = store.lastChatDay;
+  store.lastChatDay = today;
+  save();
+  // 처음 온 날엔 첫 인사만 (자동 메시지는 다음에 다시 왔을 때부터)
+  if (dayKey(new Date(store.chatStart)) === today) return;
+  const md = today.slice(5);
+  const special = AUTO_CHAT.special[md];
+  if (special && !store.botSeen.includes(`special:${today}`)) {
+    await wait(500);
+    if (!(await botSay(fillLines(pickSet(`sp${md}`, special)), token, `special:${today}`))) return;
+  } else if (prevDay && prevDay !== today && !store.botSeen.includes(`revisit:${today}`)) {
+    const gap = (new Date(`${today}T00:00:00`) - new Date(`${prevDay}T00:00:00`)) / 86400000;
+    const far = gap >= AUTO_CHAT.longAwayDays;
+    await wait(500);
+    const set = far ? pickSet('longAway', AUTO_CHAT.longAway) : pickSet('revisit', AUTO_CHAT.revisit);
+    if (!(await botSay(fillLines(set), token, `revisit:${today}`))) return;
+  }
+  const h = now.getHours();
+  const slot = (AUTO_CHAT.slots || []).find((x) => h >= x.from && h < x.to);
+  if (slot && !store.botSeen.includes(`${slot.id}:${today}`)) {
+    await wait(500);
+    await botSay(fillLines(pickSet(slot.id, slot.lines), slot.menus), token, `${slot.id}:${today}`);
+  }
+}
+
 async function renderLog() {
   const token = ++logToken;
   log.textContent = '';
-  const first = store.sent.length ? new Date(store.sent[store.sent.length - 1].at) : new Date();
-  sysLine(`${fmtDate(first)} · ${CONFIG.owner}님과 대화를 시작했어요`);
-  sysLine(`쪽지는 ${CONFIG.owner}만 볼 수 있어요`);
+  lastDay = '';
+  if (!store.chatStart) { store.chatStart = store.sent.length ? store.sent[store.sent.length - 1].at : Date.now(); save(); }
+  dayCheck(store.chatStart);
+  sysLine(`${CONFIG.owner}님과 대화를 시작했어요 · 쪽지는 ${CONFIG.owner}만 볼 수 있어요`);
   if (store.greeted) {
     GREETING.forEach((t, i) => inRow(t, i === 0));
   } else {
     // 처음 열면 한 줄씩 입력하는 것처럼 보내요
-    for (let i = 0; i < GREETING.length; i++) {
-      const typing = inRow('', i === 0);
-      typing.bub.classList.add('typing');
-      typing.bub.innerHTML = '<i></i><i></i><i></i>';
-      scrollEnd();
-      await wait(Math.min(1500, 450 + len(GREETING[i]) * 28));
-      if (token !== logToken) return;
-      typing.bub.classList.remove('typing');
-      typing.bub.textContent = GREETING[i];
-      typing.row.classList.add('arrive');
-      bloop(620, 900, 0.07, 0.06);
-      scrollEnd();
-      await wait(260);
-      if (token !== logToken) return;
-    }
+    if (!(await typeLines(GREETING, token))) return;
     store.greeted = true;
     save();
   }
-  [...store.sent].reverse().forEach((s) => outRow(s));
+  // 내가 보낸 쪽지와 닷지♡ 말을 시간 순서대로, 날짜가 바뀌면 날짜 선
+  const items = [
+    ...store.sent.map((s) => ({ at: s.at, out: s })),
+    ...store.bot.map((b) => ({ at: b.at, lines: b.lines })),
+  ].sort((a, b) => a.at - b.at);
+  items.forEach((it) => {
+    dayCheck(it.at);
+    if (it.out) outRow(it.out);
+    else it.lines.forEach((t, i) => inRow(t, i === 0));
+  });
   requestAnimationFrame(scrollEnd);
+  await autoOnOpen(token);
 }
 
 // ===== 번호표: 쪽지마다 받는 6자리 (쪽지 id 앞 6자리) =====
@@ -313,6 +424,53 @@ $('emote-btn').addEventListener('click', () => {
   sfx.tap();
 });
 
+// ===== 사진 붙이기 =====
+let photos = []; // { full, thumb }
+let photoBusy = false;
+function drawTray() {
+  const tray = $('photo-tray');
+  tray.textContent = '';
+  tray.hidden = !photos.length && !photoBusy;
+  photos.forEach((p, i) => {
+    const t = el('span', 'tray-item');
+    const im = el('img');
+    im.src = p.thumb;
+    im.alt = `붙인 사진 ${i + 1}`;
+    const x = el('button', 'tray-x', '×');
+    x.type = 'button';
+    x.setAttribute('aria-label', `사진 ${i + 1} 빼기`);
+    x.addEventListener('click', () => { sfx.back(); photos.splice(i, 1); drawTray(); });
+    t.append(im, x);
+    tray.append(t);
+  });
+  if (photoBusy) tray.append(el('span', 'tray-wait', '사진 줄이는 중…'));
+  else if (photos.length) tray.append(el('span', 'tray-note', `사진 ${photos.length}/${CONFIG.maxPhotos} · ${CONFIG.owner}만 볼 수 있어요`));
+  $('photo-btn').classList.toggle('on', photos.length > 0);
+}
+$('photo-btn').addEventListener('click', () => {
+  if (photoBusy) return;
+  if (photos.length >= CONFIG.maxPhotos) { sfx.error(); formMsg(`사진은 쪽지 하나에 ${CONFIG.maxPhotos}장까지예요.`); return; }
+  sfx.tap();
+  $('photo-input').click();
+});
+$('photo-input').addEventListener('change', async (e) => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  if (!files.length) return;
+  const room = CONFIG.maxPhotos - photos.length;
+  if (files.length > room) formMsg(`사진은 ${CONFIG.maxPhotos}장까지라 앞의 ${room}장만 붙였어요.`);
+  else formMsg('');
+  photoBusy = true;
+  drawTray();
+  for (const f of files.slice(0, room)) {
+    try { photos.push(await shrinkPhoto(f, CONFIG.photoBytes)); }
+    catch (err) { console.warn(err); sfx.error(); formMsg(`${err.message || '사진을 붙이지 못했어요'}. 다른 사진으로 해 주세요.`); }
+  }
+  photoBusy = false;
+  drawTray();
+  if (photos.length) sfx.done();
+});
+
 function onType() {
   const n = len(msg.value);
   $('count').textContent = `${n}/${CONFIG.maxLength}`;
@@ -327,7 +485,8 @@ msg.addEventListener('input', () => { sfx.key(); formMsg(''); onType(); });
 
 function checkCanSend(text) {
   if ($('hp').value) return '보낼 수 없어요.';
-  if (len(text) < 2) return '두 글자 이상 적어 주세요.';
+  if (photoBusy) return '사진을 줄이는 중이에요. 잠깐만요!';
+  if (!photos.length && len(text) < 2) return '두 글자 이상 적어 주세요.';
   if (len(text) > CONFIG.maxLength) return `${CONFIG.maxLength}자까지만 보낼 수 있어요.`;
   const left = Math.ceil((store.lastSend + CONFIG.cooldownSec * 1000 - Date.now()) / 1000);
   if (left > 0) return `조금만 쉬었다가 보내 주세요. (${left}초)`;
@@ -335,12 +494,14 @@ function checkCanSend(text) {
   return '';
 }
 
-async function sendToServer(text, nickname) {
+async function sendToServer(text, nickname, pics) {
   const [{ db }, fs] = await Promise.all([
     import('./firebase.js'),
     import('https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js'),
   ]);
-  const ref = await fs.addDoc(fs.collection(db, 'notes'), { text, nickname, createdAt: fs.serverTimestamp(), read: false });
+  const data = { text, nickname, createdAt: fs.serverTimestamp(), read: false };
+  if (pics.length) data.photos = pics;
+  const ref = await fs.addDoc(fs.collection(db, 'notes'), data);
   return ref.id;
 }
 
@@ -368,8 +529,13 @@ $('composer').addEventListener('submit', async (e) => {
 
   busy = true;
   $('send-btn').disabled = true;
+  const sending = photos;
   const item = { text, nickname: store.nick, at: Date.now() };
+  if (sending.length) item.photos = sending.map((p) => p.thumb);
+  dayCheck(item.at);
   const bubble = outRow(item, 'wait');
+  photos = [];
+  drawTray();
   msg.value = '';
   onType();
   scrollEnd();
@@ -377,7 +543,7 @@ $('composer').addEventListener('submit', async (e) => {
 
   let ok = true;
   await Promise.all([
-    sendToServer(item.text, item.nickname).then((id) => { item.code = codeOf(id); }).catch((err) => { console.error(err); ok = false; }),
+    sendToServer(item.text, item.nickname, sending.map((p) => p.full)).then((id) => { item.code = codeOf(id); }).catch((err) => { console.error(err); ok = false; }),
     wait(700),
   ]);
   busy = false;
@@ -388,6 +554,8 @@ $('composer').addEventListener('submit', async (e) => {
     sfx.error();
     formMsg('쪽지를 보내지 못했어요. 쓴 글을 다시 넣어 뒀으니 잠시 뒤 다시 눌러 주세요.');
     msg.value = text;
+    photos = sending;
+    drawTray();
     onType();
     setTimeout(() => bubble.row.remove(), 2500);
     return;
@@ -404,7 +572,20 @@ $('composer').addEventListener('submit', async (e) => {
   store.lastSend = Date.now();
   store.sent.unshift(item);
   store.sent = store.sent.slice(0, 50);
-  save();
+  // 작은 사진은 최근 쪽지 10개까지만 내 기기에 남겨요 (저장 공간 아끼기)
+  store.sent.forEach((x, i) => { if (i >= 10 && x.photos) { x.photoCount = x.photos.length; delete x.photos; } });
+  try { save(); } catch (err) { console.warn(err); store.sent.forEach((x) => { if (x.photos) { x.photoCount = x.photos.length; delete x.photos; } }); save(); }
+  // 새벽에 보내면 닷지♡가 걱정해요 (그날 밤 한 번), 많이 보낸 날엔 고마워해요 (하루 한 번)
+  const now = new Date();
+  const dk = dayKey(now);
+  const replies = [];
+  const firstDay = dayKey(new Date(store.chatStart)) === dk;
+  if (!firstDay && AUTO_CHAT.dawn && now.getHours() >= AUTO_CHAT.dawn.from && now.getHours() < AUTO_CHAT.dawn.to && !store.botSeen.includes(`dawn:${dk}`)) replies.push(['dawn', AUTO_CHAT.dawn.lines]);
+  if (!firstDay && store.dayCount >= AUTO_CHAT.manyNotes.many && !store.botSeen.includes(`many:${dk}`)) replies.push(['many', AUTO_CHAT.manyNotes.lines]);
+  for (const [id, sets] of replies) {
+    await wait(1400);
+    await botSay(fillLines(pickSet(id, sets)), logToken, `${id}:${dk}`);
+  }
 });
 
 // ===== 미니홈피 카드 =====
@@ -414,6 +595,9 @@ $('hompy-pic').innerHTML = ownerImg();
 $('mood').textContent = `${MOODS[CONFIG.mood] || '♡'} ${CONFIG.mood}`;
 $('hompy-intro').textContent = CONFIG.ownerMood;
 $('hompy-chat').addEventListener('click', () => { sfx.open(); showChat(); });
+
+// 우체통, 소개 카드, 방명록 엽서
+initExtras({ sfx, myName, ownerImg });
 
 // 닷지♡ 지금 뭐 해요 (관리자가 바꾸면 바로 반영)
 let nowStatus = null;
@@ -428,7 +612,10 @@ function agoText(d) {
 function showStatus() {
   const s = nowStatus;
   $('now').hidden = !s;
-  $('owner-mood').textContent = s ? `지금: ${s.text}` : CONFIG.ownerMood;
+  const mood = $('owner-mood');
+  mood.textContent = '';
+  if (s) { const mk = document.createElement('mark'); mk.className = 'hl'; mk.textContent = s.text; mood.append(mk); }
+  else mood.textContent = CONFIG.ownerMood;
   if (!s) return;
   $('now-text').textContent = s.text;
   $('now-ago').textContent = agoText(s.at);
@@ -547,29 +734,93 @@ $('foot-btn').addEventListener('click', async () => {
 $('diary-title').textContent = `${CONFIG.owner}의 답장 노트`;
 let qnaLoaded = false;
 let allQna = [];
-function renderQna(list, found) {
+const PAGE = 10;
+let qView = { tag: '전체', query: '', code: '', shown: PAGE };
+const dt = (d) => { const t = d?.toDate ? d.toDate() : d ? new Date(d) : null; if (!t) return ''; const p = (n) => String(n).padStart(2, '0'); return `${t.getFullYear()}.${p(t.getMonth() + 1)}.${p(t.getDate())} ${p(t.getHours())}:${p(t.getMinutes())}`; };
+function qnaFiltered() {
+  let list = allQna;
+  if (qView.tag !== '전체') list = list.filter((x) => (x.tags || []).includes(qView.tag));
+  if (qView.code) list = list.filter((x) => String(x.id).toUpperCase().startsWith(qView.code));
+  else if (qView.query) {
+    const w = qView.query.toLowerCase();
+    list = list.filter((x) => [x.q, x.a, x.from].some((t) => String(t || '').toLowerCase().includes(w)));
+  }
+  return list;
+}
+function renderTags() {
+  const box = $('qtags');
+  box.textContent = '';
+  ['전체', ...CONFIG.qnaTags].forEach((t) => {
+    const n = t === '전체' ? allQna.length : allQna.filter((x) => (x.tags || []).includes(t)).length;
+    const b = el('button', `qtag${qView.tag === t ? ' on' : ''}`, t === '전체' ? `전체 ${n}` : `#${t} ${n}`);
+    b.type = 'button';
+    b.addEventListener('click', () => { qView.tag = t; qView.shown = PAGE; sfx.tap(); renderQna(); });
+    box.append(b);
+  });
+}
+function clampText(cls, text, label) {
+  const wrap = el('div', `clamp ${cls}`);
+  wrap.append(el('span', 'lbl', label), el('span', 'txt', text));
+  return wrap;
+}
+function renderQna() {
   const box = $('qna-list');
   box.textContent = '';
   $('qna-count').textContent = `전체 ${allQna.length}개`;
-  if (!list.length) { box.append(el('p', 'qna-empty', found ? '이 번호표의 답장은 아직 없어요. 공개되면 여기서 보여요!' : '아직 공개된 답장이 없어요. 곧 채워질 거예요!')); $('qna-end').hidden = true; return; }
-  list.forEach((x) => {
+  renderTags();
+  const list = qnaFiltered();
+  const searching = qView.query || qView.code;
+  if (!list.length) {
+    box.append(el('p', 'qna-empty', qView.code ? '이 번호표의 답장은 아직 없어요. 공개되면 여기서 보여요!' : searching ? '찾는 답장이 없어요. 다른 단어로 찾아 볼까요?' : allQna.length ? '이 주제의 답장은 아직 없어요.' : '아직 공개된 답장이 없어요. 곧 채워질 거예요!'));
+    $('qna-end').hidden = true; $('qna-more').hidden = true; return;
+  }
+  list.slice(0, qView.shown).forEach((x) => {
     const i = allQna.indexOf(x);
     const card = el('article', 'page-card');
+    card.append(el('span', 'pc-tape'));
     const head = el('header', 'pc-head');
-    head.append(el('b', '', 'Q&A'), el('span', 'pc-no', `No.${allQna.length - i}`));
-    const q = el('p', 'pc-q');
-    q.append(el('span', 'lbl', 'Q.'), document.createTextNode(x.q), el('span', 'pc-from', `from. ${x.from || '익명'}`));
+    const left = el('span', 'pc-left');
+    left.append(el('b', '', 'Q&A'));
+    (x.tags || []).forEach((t) => left.append(el('span', 'pc-tag', `#${t}`)));
+    head.append(left, el('span', 'pc-no', `No.${allQna.length - i}`));
+    const q = el('div', 'pc-q');
+    q.append(clampText('q', x.q, 'Q.'));
+    const from = el('div', 'pc-meta');
+    const who = el('span', '', `from. ${x.from || '익명'}`);
+    if (x.edited) who.append(el('span', 'pc-cut', '✂ 일부만 공개'));
+    from.append(who, el('time', 'pc-date', dt(x.askedAt)));
+    q.append(from);
     const a = el('div', 'pc-a');
     a.innerHTML = `<span class="av">${ownerImg()}</span>`;
-    const ap = el('p');
-    ap.append(el('span', 'lbl', 'A.'), document.createTextNode(x.a), el('small', '', `${CONFIG.owner}의 답장`));
+    const ap = el('div', 'pc-ap');
+    const sign = el('div', 'pc-meta');
+    sign.append(el('span', '', `${CONFIG.owner}의 답장`), el('time', 'pc-date', dt(x.publishedAt)));
+    ap.append(clampText('a', x.a, 'A.'), sign);
     a.append(ap);
     card.append(head, q, a);
     box.append(card);
   });
-  $('qna-end').hidden = false;
-  if (!found && list.length > (store.qnaSeen || 0)) $('qna-new').hidden = false;
+  // 4줄 넘는 글은 접어 두고 "펼치기"
+  measureClamps();
+  const left = list.length - qView.shown;
+  $('qna-more').hidden = left <= 0;
+  $('qna-more').textContent = `더보기 ▼ (${left}개 더)`;
+  $('qna-end').hidden = left > 0;
+  if (!searching && allQna.length > (store.qnaSeen || 0)) $('qna-new').hidden = false;
 }
+function measureClamps() {
+  if ($('tab-qna').hidden) return; // 보일 때 다시 재요
+  $('qna-list').querySelectorAll('.clamp:not(.measured)').forEach((c) => {
+    c.classList.add('measured');
+    if (c.scrollHeight <= c.clientHeight + 2) return;
+    const btn = el('button', 'unfold', '펼치기 ▼');
+    btn.type = 'button';
+    btn.addEventListener('click', () => { const open = c.classList.toggle('open'); btn.textContent = open ? '접기 ▲' : '펼치기 ▼'; sfx.tap(); });
+    c.after(btn);
+  });
+}
+$('diary-back').addEventListener('click', () => document.querySelector('.tab[data-tab=friends]').click());
+$('qna-more').addEventListener('click', () => { qView.shown += PAGE; sfx.tap(); renderQna(); });
 
 // 번호표로 내 답장 찾기
 function renderMyCodes() {
@@ -586,22 +837,26 @@ function renderMyCodes() {
   });
 }
 function findCode() {
-  const code = $('find-code').value.trim().toUpperCase().replace(/[^0-9A-Z]/g, '');
+  const raw = $('find-code').value.trim();
   const m = $('find-msg');
   m.textContent = '';
-  if (code.length !== 6) { m.textContent = '번호표 6자리를 적어 주세요.'; sfx.error(); return; }
-  if (Date.now() < qnaOpenTime) { m.textContent = `답장 노트는 ${CONFIG.qnaOpenLabel}에 열려요. 그때 이 번호로 다시 찾아 주세요!`; sfx.tap(); return; }
+  if (Date.now() < qnaOpenTime) { m.textContent = `답장 노트는 ${CONFIG.qnaOpenLabel}에 열려요. 그때 다시 찾아 주세요!`; sfx.tap(); return; }
   if (!qnaLoaded) { m.textContent = '답장을 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요.'; return; }
-  const hits = allQna.filter((x) => String(x.id).toUpperCase().startsWith(code));
-  renderQna(hits, true);
-  m.textContent = hits.length ? `번호표 ${code}의 답장이에요 ♡` : '';
-  const all = el('button', 'mini-btn', '전체 보기');
-  all.type = 'button';
-  all.addEventListener('click', () => { $('find-msg').textContent = ''; $('find-code').value = ''; renderQna(allQna); });
-  m.append(all);
-  if (hits.length) sfx.done(); else sfx.tap();
+  const code = raw.toUpperCase().replace(/[^0-9A-Z]/g, '');
+  const isCode = /^[0-9A-Z]{6}$/.test(raw.toUpperCase()) && allQna.some((x) => String(x.id).toUpperCase().startsWith(code));
+  qView = { tag: '전체', query: isCode ? '' : raw, code: isCode ? code : '', shown: PAGE };
+  renderQna();
+  const n = qnaFiltered().length;
+  if (raw) {
+    m.textContent = isCode ? `번호표 ${code}의 답장이에요 ♡` : `"${raw}" 찾은 답장 ${n}개`;
+    const all = el('button', 'mini-btn', '전체 보기');
+    all.type = 'button';
+    all.addEventListener('click', () => { $('find-msg').textContent = ''; $('find-code').value = ''; qView = { tag: '전체', query: '', code: '', shown: PAGE }; renderQna(); });
+    m.append(all);
+  }
+  if (n) sfx.done(); else sfx.tap();
 }
-$('finder').addEventListener('submit', (e) => { e.preventDefault(); findCode(); });
+$('finder').addEventListener('submit', (e) => { e.preventDefault(); $('find-code').blur(); findCode(); });
 renderMyCodes();
 const qnaOpenTime = new Date(CONFIG.qnaOpenAt).getTime();
 let lockTimer = 0;
@@ -636,7 +891,7 @@ function loadDiary() {
     return;
   }
   loadQna()
-    .then((list) => { qnaLoaded = true; allQna = list; renderQna(list); window.__qnaCount = list.length; })
+    .then((list) => { qnaLoaded = true; allQna = list; renderQna(); window.__qnaCount = list.length; })
     .catch((err) => { console.warn(err); $('qna-list').innerHTML = '<p class="qna-empty">답장을 불러오지 못했어요.</p>'; });
 }
 loadDiary();
@@ -645,6 +900,9 @@ document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () 
   document.querySelectorAll('.tab').forEach((b) => { b.classList.toggle('on', b === t); b.setAttribute('aria-selected', String(b === t)); });
   $('tab-friends').hidden = k !== 'friends';
   $('tab-qna').hidden = k !== 'qna';
+  $('page-list').classList.toggle('qna-mode', k === 'qna');
+  if (k === 'qna') $('tab-qna').scrollTop = 0;
+  if (k === 'qna') measureClamps();
   sfx.tap();
   if (k === 'qna') {
     renderMyCodes();

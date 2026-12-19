@@ -24,7 +24,7 @@
       <section class="page splash" id="page-login">
         <div class="splash-sky" aria-hidden="true"><i></i><i></i><i></i></div>
         <div class="splash-logo" id="splash-logo"></div>
-        <h1 class="splash-title">Puffy Buddy</h1>
+        <h1 class="splash-title"><img src="images/logo-text.png" alt="Puffy Buddy"></h1>
         <p class="splash-ver">ver 2.0 · since 2002</p>
 
         <form class="login-box" id="login-form" autocomplete="off">
@@ -46,7 +46,7 @@
       <section class="page" id="page-list" hidden>
         <header class="appbar">
           <span class="appbar-logo" id="logo-pix"></span>
-          <h1 class="appbar-title">Puffy Buddy</h1>
+          <h1 class="appbar-title"><img src="images/logo-text.png" alt="Puffy Buddy"></h1>
           <button class="icon-btn" type="button" id="sound-btn" aria-label="소리 켜고 끄기"></button>
         </header>
 
@@ -90,7 +90,7 @@
               <span>TODAY <b id="cnt-today">·</b> | TOTAL <b id="cnt-total">·</b></span>
             </header>
             <div class="hompy-body">
-              <div class="hompy-pic" id="hompy-pic"></div>
+              <button class="hompy-pic" type="button" id="hompy-pic" aria-label="닷지♡ 소개 카드 보기"></button>
               <div class="hompy-info">
                 <p class="hompy-mood">오늘의 기분 <span class="mood" id="mood"></span></p>
                 <p class="hompy-intro" id="hompy-intro"></p>
@@ -100,6 +100,12 @@
             </div>
           </section>
 
+          <div class="friends-area">
+          <!-- 우체통: 닷지♡의 공지 편지 -->
+          <button class="mailbox" type="button" id="open-mail" aria-label="우체통 열기">
+            <span class="mb-bubble" id="mb-new" hidden>new</span>
+            <span class="mb-pic" id="mb-pic"></span>
+          </button>
           <p class="group">▼ 친구 <span>(1/1)</span></p>
           <button class="buddy" type="button" id="open-chat">
             <span class="av" id="owner-pix"><i class="online"></i></span>
@@ -109,6 +115,7 @@
             </span>
             <span class="badge" id="sent-badge" hidden></span>
           </button>
+          </div>
 
           <!-- 놀이방 입구 -->
           <button class="play-door" type="button" id="open-play">
@@ -148,6 +155,28 @@
             </section>
           </div>
 
+          <!-- 방명록 엽서 -->
+          <section class="board" aria-label="방명록 엽서">
+            <header class="foot-head">
+              <b>✉ 방명록 엽서 <span id="card-count"></span></b>
+              <button class="mini-btn" type="button" id="card-write">엽서 쓰기</button>
+            </header>
+            <form class="card-form" id="card-form" autocomplete="off" hidden>
+              <div class="card-colors" id="card-colors" role="radiogroup" aria-label="엽서 색"></div>
+              <div class="card-input">
+                <textarea id="card-text" rows="2" placeholder="모두가 볼 수 있는 짧은 한마디" aria-label="엽서 내용"></textarea>
+                <span class="count" id="card-len">0/80</span>
+              </div>
+              <div class="card-form-foot">
+                <small id="card-from"></small>
+                <span><button class="mini-btn ghost" type="button" id="card-cancel">취소</button> <button class="mini-btn" type="submit" id="card-pin">꽂기</button></span>
+              </div>
+              <p class="form-msg" id="card-msg" role="status"></p>
+            </form>
+            <div class="cork" id="cork"><p class="foot-empty">불러오는 중…</p></div>
+            <button class="more-btn" type="button" id="card-more" hidden></button>
+          </section>
+
           <!-- 발자국 -->
           <section class="foot">
             <header class="foot-head">
@@ -162,17 +191,19 @@
         </div>
 
         <div class="list-body qna-body" id="tab-qna" hidden>
-          <div class="diary-head"><b id="diary-title"></b><span id="qna-count"></span></div>
+          <div class="diary-head"><button class="diary-back" type="button" id="diary-back" aria-label="친구 목록으로">◀</button><b id="diary-title"></b><span id="qna-count"></span></div>
           <form class="finder" id="finder" autocomplete="off">
-            <label class="finder-label" for="find-code">번호표로 내 답장 찾기</label>
+            <label class="finder-label" for="find-code">검색 · 번호표로 내 답장 찾기</label>
             <div class="finder-row">
-              <input id="find-code" maxlength="6" placeholder="번호표 6자리" autocapitalize="characters" spellcheck="false">
+              <input id="find-code" maxlength="30" placeholder="단어 또는 번호표 6자리" enterkeyhint="search" spellcheck="false">
               <button class="mini-btn" type="submit">찾기</button>
             </div>
             <div class="my-codes" id="my-codes"></div>
             <p class="find-msg" id="find-msg"></p>
           </form>
+          <div class="qtags" id="qtags"></div>
           <div class="pages" id="qna-list"><p class="qna-empty">불러오는 중…</p></div>
+          <button class="more-btn" type="button" id="qna-more" hidden></button>
           <p class="end" id="qna-end" hidden>― 여기까지 읽었어요 ―</p>
         </div>
 
@@ -198,8 +229,11 @@
           <input class="hp" id="hp" name="website" type="text" tabindex="-1" aria-hidden="true">
           <div class="emotes" id="emotes" hidden></div>
           <p class="form-msg" id="form-msg" role="status"></p>
+          <div class="photo-tray" id="photo-tray" hidden></div>
+          <input id="photo-input" type="file" accept="image/*" multiple hidden>
           <div class="composer-row">
             <button class="icon-btn emote-toggle" type="button" id="emote-btn" aria-label="이모티콘" aria-expanded="false">^ω^</button>
+            <button class="icon-btn photo-btn" type="button" id="photo-btn" aria-label="사진 붙이기"><i class="cam" aria-hidden="true"></i></button>
             <div class="input-wrap">
               <textarea id="msg" rows="1" placeholder="닷지♡에게 쪽지 쓰기…" aria-label="쪽지 내용"></textarea>
               <span class="count" id="count">0/1000</span>
@@ -211,6 +245,51 @@
 
         <div class="play-page" id="play-page" hidden><iframe id="play-frame" title="놀이방"></iframe></div>
         <div class="play-page" id="avatar-page" hidden><iframe id="avatar-frame" title="내 프사 꾸미기"></iframe></div>
+        <!-- 우체통 편지 -->
+        <div class="overlay mail-page" id="mail-page" hidden>
+          <header class="ov-bar">
+            <button class="ov-btn" type="button" id="mail-back" aria-label="뒤로">◀</button>
+            <b id="mail-title">우체통</b>
+            <button class="ov-btn" type="button" id="mail-close" aria-label="닫기">✕</button>
+          </header>
+          <div class="ov-body" id="mail-body">
+            <!-- 봉투 -->
+            <div class="env-stage" id="env-stage" hidden>
+              <p class="env-kind" id="env-kind"></p>
+              <div class="env" id="env">
+                <img class="env-img" id="env-img" src="images/mail2/env0.png" alt="">
+                <button class="seal" type="button" id="seal" aria-label="하트 스티커 떼고 편지 열기"><img id="seal-img" src="images/mail2/heart-pink.png" alt=""></button>
+              </div>
+              <p class="env-hint" id="env-hint">봉인 스티커를 눌러 열어 보세요</p>
+            </div>
+            <!-- 편지지 -->
+            <article class="letter" id="letter" hidden>
+              <img class="letter-cookie" id="letter-cookie" src="images/mail2/cookie-face.png" alt="">
+              <img class="letter-sticker" id="letter-sticker" src="images/mail2/heart-pink.png" alt="">
+              <p class="letter-kind"><span id="letter-kind"></span></p>
+              <h2 class="letter-title" id="letter-title"></h2>
+              <p class="letter-date" id="letter-date"></p>
+              <div class="letter-body" id="letter-body"></div>
+              <p class="letter-sign" id="letter-sign"></p>
+              <button class="mini-btn" type="button" id="letter-list">✉ 지난 편지 보기</button>
+            </article>
+            <!-- 지난 편지 -->
+            <div class="mail-list" id="mail-list" hidden></div>
+          </div>
+        </div>
+
+        <!-- 닷지♡ 소개 카드 -->
+        <div class="overlay card-page" id="card-page" hidden>
+          <div class="flip" id="flip">
+            <div class="flip-inner" role="button" tabindex="0" id="flip-btn" aria-label="카드 뒤집기">
+              <span class="face front" id="pc-front"></span>
+              <span class="face back" id="pc-back"></span>
+            </div>
+          </div>
+          <p class="flip-hint">카드를 누르면 뒤집혀요 ↻</p>
+          <button class="mini-btn" type="button" id="card-close">닫기</button>
+        </div>
+
     <div class="bubbles" id="bubbles" aria-hidden="true"></div>
     </div>
 

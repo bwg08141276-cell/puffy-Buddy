@@ -10,10 +10,20 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == "zVIMjP5qvAOKP6bWDqRL7cRmZSv1";
     }
 
+    // 사진: 줄인 JPEG 글자(data:image/jpeg;base64,…) 1~2장, 한 장 30만 자까지
+    function okPhoto(p) { return p is string && p.size() <= 300000 && p.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+'); }
+    function okPhotos(d) {
+      return !d.keys().hasAny(["photos"])
+        || (d.photos is list && d.photos.size() >= 1 && d.photos.size() <= 2
+            && okPhoto(d.photos[0]) && (d.photos.size() == 1 || okPhoto(d.photos[1])));
+    }
+    function hasPhotos(d) { return d.keys().hasAny(["photos"]); }
     function validNote(d) {
-      return d.keys().hasOnly(["text", "nickname", "createdAt", "read"])
+      return d.keys().hasOnly(["text", "nickname", "createdAt", "read", "photos"])
         && d.keys().hasAll(["text", "nickname", "createdAt", "read"])
-        && d.text is string && d.text.size() >= 2 && d.text.size() <= 1200
+        && d.text is string && d.text.size() <= 1200
+        && (d.text.size() >= 2 || hasPhotos(d))
+        && okPhotos(d)
         && d.nickname is string && d.nickname.size() <= 24
         && d.createdAt == request.time
         && d.read == false;
@@ -109,10 +119,39 @@ service cloud.firestore {
       // 2026-12-24 00:00 (한국 시간)부터 누구나 보기. 그 전엔 관리자만
       allow read: if isAdmin() || request.time >= timestamp.value(1798038000000);
       allow create, update: if isAdmin()
-        && request.resource.data.keys().hasOnly(["q", "from", "a", "publishedAt"])
-        && request.resource.data.q is string && request.resource.data.a is string
-        && request.resource.data.a.size() <= 1000;
+        && request.resource.data.keys().hasOnly(["q", "from", "a", "tags", "edited", "askedAt", "publishedAt"])
+        && request.resource.data.q is string && request.resource.data.q.size() <= 1200
+        && request.resource.data.a is string && request.resource.data.a.size() <= 1000
+        && (!request.resource.data.keys().hasAny(["tags"])
+            || (request.resource.data.tags is list && request.resource.data.tags.size() <= 4))
+        && (!request.resource.data.keys().hasAny(["edited"]) || request.resource.data.edited is bool);
       allow delete: if isAdmin();
+    }
+
+    // 우체통 편지(공지): 누구나 보기, 관리자만 쓰기·지우기
+    match /mail/{id} {
+      allow read: if true;
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(["kind", "title", "body", "createdAt"])
+        && request.resource.data.kind in ["important", "news", "daily", "event"]
+        && request.resource.data.title is string && request.resource.data.title.size() >= 1 && request.resource.data.title.size() <= 30
+        && request.resource.data.body is string && request.resource.data.body.size() >= 1 && request.resource.data.body.size() <= 1000
+        && request.resource.data.createdAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    // 방명록 엽서: 누구나 30장까지 보기·꽂기(고치기 불가), 지우기는 관리자만
+    match /postcards/{id} {
+      allow list: if request.query.limit <= 30;
+      allow create: if request.resource.data.keys().hasOnly(["nick", "text", "color", "look", "createdAt"])
+        && okLook(request.resource.data)
+        && request.resource.data.nick is string
+        && request.resource.data.nick.size() >= 1 && request.resource.data.nick.size() <= 24
+        && request.resource.data.text is string
+        && request.resource.data.text.size() >= 2 && request.resource.data.text.size() <= 100
+        && request.resource.data.color in ["sky", "pink", "mint", "lemon", "lilac"]
+        && request.resource.data.createdAt == request.time;
+      allow list, delete: if isAdmin();
     }
 
     // 예전 쿠키 질문함 편지: 새로 받지 않고, 관리자만 보거나 지울 수 있어요

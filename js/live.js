@@ -93,3 +93,25 @@ export async function addStackScore(name, score, boxes, look) {
   const ref = await fs.addDoc(fs.collection(db, 'stackScores'), { name, score, boxes, look, createdAt: fs.serverTimestamp() });
   return ref.id;
 }
+
+// 우체통 편지: 최신 것부터 30통
+export async function loadMail() {
+  const { db, fs } = await load();
+  const q = fs.query(fs.collection(db, 'mail'), fs.orderBy('createdAt', 'desc'), fs.limit(30));
+  const snap = await fs.getDocs(q);
+  return snap.docs.map((d) => ({ id: d.id, title: d.data().title, body: d.data().body, kind: d.data().kind, at: d.data().createdAt?.toDate?.() || new Date() }));
+}
+
+// 방명록 엽서: 최신 것부터 30장
+export async function loadCards() {
+  const { db, fs } = await load();
+  const q = fs.query(fs.collection(db, 'postcards'), fs.orderBy('createdAt', 'desc'), fs.limit(30));
+  const snap = await fs.getDocs(q);
+  return snap.docs.map((d) => ({ id: d.id, nick: d.data().nick, text: d.data().text, color: d.data().color, look: d.data().look || null, at: d.data().createdAt?.toDate?.() || new Date() }));
+}
+
+export async function addCard(nick, text, color, look) {
+  const { db, fs } = await load();
+  const ref = await fs.addDoc(fs.collection(db, 'postcards'), { nick, text, color, look, createdAt: fs.serverTimestamp() });
+  return ref.id;
+}
