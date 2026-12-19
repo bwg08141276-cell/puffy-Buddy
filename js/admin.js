@@ -84,6 +84,7 @@ function viewPhoto(src) {
 function render() {
   const unread = notes.filter((n) => !n.read).length;
   $('stats').textContent = `전체 ${notes.length}통 · 안 읽음 ${unread}통`;
+  $('tab-new').hidden = !unread;
   $('list').innerHTML = notes.length ? notes.map((n) => `
     <article class="note panel ${n.read ? '' : 'unread'} ${open.has(n.id) ? 'open' : ''}" data-id="${esc(n.id)}">
       <button class="note-btn" type="button">
@@ -173,13 +174,24 @@ $('list').addEventListener('click', async (e) => {
   render();
 });
 
+// ===== 탭 (쪽지함 / 지금 뭐 해요 / 우체통 / 방명록) =====
+const TAB_KEY = 'puffy-buddy:admin-tab';
+function showTab(name) {
+  document.querySelectorAll('.adm-tabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
+  document.querySelectorAll('.adm-pane').forEach((p) => { p.hidden = p.dataset.pane !== name; });
+  localStorage.setItem(TAB_KEY, name);
+}
+document.querySelectorAll('.adm-tabs [data-tab]').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+showTab(localStorage.getItem(TAB_KEY) || 'notes');
+
 // ===== 닷지♡ 지금 뭐 해요 =====
 let stopStatus = null;
 function watchStatusAdmin() {
   if (stopStatus) return;
   stopStatus = onSnapshot(doc(db, 'settings', 'status'), (snap) => {
     const t = snap.exists() ? snap.data().text : '';
-    $('status-now').textContent = t ? `지금: ${t}` : '(비어 있어요)';
+    $('status-now').textContent = t || '(비어 있어요 · 사이트엔 소개 문구가 보여요)';
+    $('status-now').classList.toggle('empty', !t);
   }, (err) => { console.error(err); $('status-now').textContent = '불러오지 못했어요'; });
 }
 async function saveStatus(text) {

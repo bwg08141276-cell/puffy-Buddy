@@ -8,6 +8,17 @@
   <meta name="theme-color" content="#d9d2ff">
   <link rel="stylesheet" href="css/style.css">
   <style>
+    .adm-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 10px; }
+    .adm-tabs button { position: relative; padding: 7px 2px; border: var(--px) solid var(--ink); border-radius: 10px 10px 4px 4px; background: #fff; color: var(--ink); font: 700 11px var(--font); }
+    .adm-tabs button[aria-selected="true"] { color: #fff; background: var(--gloss), linear-gradient(#5aa2ff, var(--blue)); text-shadow: 1px 1px 0 rgba(10, 30, 80, 0.4); }
+    .adm-tabs i { position: absolute; right: 4px; top: 3px; width: 7px; height: 7px; border-radius: 50%; background: #ff5f8a; }
+    .sec-title { margin: 0; font-weight: 700; font-size: 12px; color: var(--blue-d); }
+    .sec-title small { font-weight: 400; color: var(--ink-soft); }
+    .status-help { margin: 0 0 8px; font-size: 11px; color: var(--ink-soft); }
+    .status-show { display: flex; flex-direction: column; gap: 3px; margin-bottom: 10px; padding: 10px; border: 1px dashed var(--sky); border-radius: 8px; background: #f6fbff; }
+    .ss-label { font-size: 10px; color: var(--ink-soft); }
+    .ss-text { font-size: 14px; align-self: flex-start; padding: 0 2px; background: linear-gradient(transparent 52%, rgba(255, 236, 110, 0.85) 52%, rgba(255, 236, 110, 0.85) 92%, transparent 92%); }
+    .ss-text.empty { background: none; color: var(--ink-soft); }
     .admin-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
     .admin-top p { margin: 0; font-size: 12px; color: var(--ink-soft); }
     .status-box { margin-bottom: 12px; padding: 8px 10px; }
@@ -77,16 +88,31 @@
             <p id="stats">불러오는 중…</p>
             <button class="pbtn small" type="button" id="logout">로그아웃</button>
           </div>
+          <nav class="adm-tabs" role="tablist">
+            <button type="button" role="tab" data-tab="notes">쪽지함<i id="tab-new" hidden></i></button>
+            <button type="button" role="tab" data-tab="status">지금 뭐 해요</button>
+            <button type="button" role="tab" data-tab="mail">우체통</button>
+            <button type="button" role="tab" data-tab="card">방명록</button>
+          </nav>
+          <div class="adm-pane" data-pane="notes"><div id="list"></div></div>
+          <div class="adm-pane" data-pane="status" hidden>
           <form class="panel status-box" id="status-form" autocomplete="off">
-            <p class="status-title">닷지♡ 지금 뭐 해요 <small id="status-now">불러오는 중…</small></p>
+            <p class="status-title">닷지♡ 지금 뭐 해요</p>
+            <p class="status-help">사이트 친구 목록과 미니홈피에 바로 보여요. 30자까지예요.</p>
+            <div class="status-show">
+              <span class="ss-label">지금 사이트에 보이는 문장</span>
+              <span class="ss-text" id="status-now">불러오는 중…</span>
+            </div>
             <div class="status-row">
               <input class="field-input" id="status-input" maxlength="30" placeholder="예) 귤 까먹는 중">
               <button class="pbtn pbtn-main small" type="submit">바꾸기</button>
               <button class="pbtn small" type="button" id="status-clear">지우기</button>
             </div>
           </form>
-          <details class="panel adm-sec" id="mail-sec">
-            <summary>✉ 우체통 편지 보내기 <small id="mail-count"></small></summary>
+          </div>
+          <div class="adm-pane" data-pane="mail" hidden>
+          <div class="panel adm-sec" id="mail-sec">
+            <p class="sec-title">✉ 우체통 편지 보내기 <small id="mail-count"></small></p>
             <form class="adm-form" id="mail-form" autocomplete="off">
               <div class="kind-picks" id="kind-picks"></div>
               <input class="field-input" id="mail-title-in" maxlength="30" placeholder="편지 제목 (30자까지)">
@@ -94,12 +120,14 @@
               <button class="pbtn pbtn-main small" type="submit">우체통에 넣기</button>
             </form>
             <ul class="adm-list" id="mail-admin-list"></ul>
-          </details>
-          <details class="panel adm-sec" id="card-sec">
-            <summary>✉ 방명록 엽서 관리 <small id="pc-count"></small></summary>
+          </div>
+          </div>
+          <div class="adm-pane" data-pane="card" hidden>
+          <div class="panel adm-sec" id="card-sec">
+            <p class="sec-title">✉ 방명록 엽서 관리 <small id="pc-count"></small></p>
             <ul class="adm-list" id="card-admin-list"></ul>
-          </details>
-          <div id="list"></div>
+          </div>
+          </div>
         </section>
       </main>
     </div>
