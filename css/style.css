@@ -675,3 +675,5 @@ button { cursor: pointer; }
 .splash-logo.yay::before { left: -14px; }
 .splash-logo.yay::after { right: -14px; animation-delay: 0.15s; }
 @keyframes heart { from { opacity: 0; transform: translateY(6px) scale(0.6); } 40% { opacity: 1; } to { opacity: 0; transform: translateY(-18px) scale(1.1); } }
+
+.emote { white-space: pre; }
