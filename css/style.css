@@ -657,3 +657,13 @@ button { cursor: pointer; }
 .find-msg { margin: 6px 0 0; font-size: 11px; color: var(--ink-soft); }
 .find-msg:empty { display: none; }
 .find-msg button { margin-left: 4px; }
+
+/* 내 프사 + 출석 (미리보기) */
+.av-btn { padding: 0; overflow: visible; cursor: pointer; }
+.av-btn svg { display: block; width: 100%; height: 100%; border-radius: 8px; }
+.av-btn::after { content: '꾸미기'; position: absolute; left: 50%; bottom: -7px; translate: -50% 0; padding: 0 4px; border: 1px solid var(--ink); border-radius: 99px; font-size: 8px; line-height: 12px; color: #fff; background: var(--pink-d, #e0609a); white-space: nowrap; }
+.av-btn:active { transform: translateY(1px); }
+.me-stamp { align-self: flex-start; margin: 1px 0 3px; padding: 0 6px; border: 1px solid #2a9d6f; border-radius: 99px; font: inherit; font-size: 10px; line-height: 15px; color: #2a9d6f; background: #effbf6; cursor: pointer; }
+.me-stamp.fresh { animation: pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1); color: #fff; background: #2a9d6f; }
+.foot-list li .fa { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.foot-list li .fa svg { flex: none; width: 20px; height: 20px; border-radius: 4px; }

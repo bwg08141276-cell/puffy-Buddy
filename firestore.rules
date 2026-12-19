@@ -41,10 +41,24 @@ service cloud.firestore {
           || (request.resource.data.day != resource.data.day && request.resource.data.today == 1));
     }
 
+    // 프사(선택): 고른 이름만 짧게
+    function okLook(d) {
+      return !("look" in d) || (d.look is map
+        && d.look.keys().hasOnly(["animal", "fur", "face", "eyewear", "hat", "scarf", "bg"])
+        && (!("animal" in d.look) || (d.look.animal is string && d.look.animal.size() <= 10))
+        && (!("fur" in d.look) || (d.look.fur is string && d.look.fur.size() <= 10))
+        && (!("face" in d.look) || (d.look.face is string && d.look.face.size() <= 10))
+        && (!("eyewear" in d.look) || (d.look.eyewear is string && d.look.eyewear.size() <= 10))
+        && (!("hat" in d.look) || (d.look.hat is string && d.look.hat.size() <= 10))
+        && (!("scarf" in d.look) || (d.look.scarf is string && d.look.scarf.size() <= 10))
+        && (!("bg" in d.look) || (d.look.bg is string && d.look.bg.size() <= 10)));
+    }
+
     // 발자국: 누구나 최근 20개까지 보기, 이름(12자 이하)만 남기기
     match /footprints/{id} {
       allow list: if request.query.limit <= 20;
-      allow create: if request.resource.data.keys().hasOnly(["nick", "createdAt"])
+      allow create: if request.resource.data.keys().hasOnly(["nick", "look", "createdAt"])
+        && okLook(request.resource.data)
         && request.resource.data.nick is string
         && request.resource.data.nick.size() >= 1 && request.resource.data.nick.size() <= 24
         && request.resource.data.createdAt == request.time;
@@ -63,7 +77,8 @@ service cloud.firestore {
     // 놀이방 순위표: 누구나 TOP 10 보기, 기록 올리기만 가능(고치기 불가), 지우기는 관리자만
     match /scores/{id} {
       allow list: if request.query.limit <= 10;
-      allow create: if request.resource.data.keys().hasOnly(["name", "score", "round", "createdAt"])
+      allow create: if request.resource.data.keys().hasOnly(["name", "score", "round", "look", "createdAt"])
+        && okLook(request.resource.data)
         && request.resource.data.name is string
         && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 12
         && request.resource.data.score is int

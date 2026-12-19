@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>내 프사 꾸미기</title>
+<style>
+@font-face { font-family: 'Galmuri11'; src: url('fonts/Galmuri11.woff2') format('woff2'); font-weight: 400; }
+@font-face { font-family: 'Galmuri11'; src: url('fonts/Galmuri11-Bold.woff2') format('woff2'); font-weight: 700; }
+:root {
+  --ink: #3a2c6b; --ink-soft: #7a6aa6; --blue: #9a7fe0; --blue-d: #7b5fcb; --blue-dd: #5d45a6;
+  --sky: #d6c8f7; --sky-l: #f2ecff; --ice: #faf7ff; --mint: #8fe3d0; --pink: #ffb3d1; --pink-d: #f27fae;
+  --gloss: linear-gradient(rgba(255,255,255,0.55), rgba(255,255,255,0.12) 48%, rgba(255,255,255,0) 52%);
+  --font: 'Galmuri11', 'Apple SD Gothic Neo', sans-serif;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; }
+body { font: 13px/1.5 var(--font); color: var(--ink); background: #e7ddff; display: grid; place-items: center; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.phone { width: min(390px, 100vw); height: min(820px, 100dvh); display: flex; flex-direction: column; overflow: hidden; background: var(--ice); border: 3px solid var(--ink); border-radius: 22px; box-shadow: 6px 6px 0 rgba(27,42,92,0.2); }
+@media (max-width: 520px) { .phone { width: 100vw; height: 100dvh; border: 0; border-radius: 0; box-shadow: none; } }
+.appbar { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 12px; color: #fff; background: var(--gloss), linear-gradient(#c3aef5, var(--blue)); border-bottom: 2px solid var(--blue-dd); text-shadow: 1px 1px 0 rgba(10,30,80,0.5); }
+.appbar b { flex: 1; font-size: 16px; }
+.appbar small { font-size: 10px; }
+.snd { padding: 3px 8px; border: 2px solid var(--blue-dd); border-radius: 8px; font-size: 11px; font-weight: 700; color: #fff; background: rgba(255,255,255,0.2); }
+.snd.off { opacity: 0.6; }
+.back { width: 34px; height: 30px; border: 2px solid var(--blue-dd); border-radius: 8px; color: #fff; background: rgba(255,255,255,0.2); }
+.memo { flex: none; margin: 0; padding: 6px 12px; font-size: 11px; color: #dff2ff; background: var(--ink); }
+.body { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 10px; background: repeating-linear-gradient(#fff 0 34px, #f7f2ff 34px 68px); }
+.card { flex: none; border: 2px solid var(--ink); border-radius: 12px; background: #fff; box-shadow: 2px 2px 0 rgba(27,42,92,0.15); overflow: hidden; }
+.card-head { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; color: #fff; font-size: 11px; background: var(--gloss), linear-gradient(90deg, var(--blue-d), #c3aef5); text-shadow: 1px 1px 0 rgba(10,30,80,0.4); }
+.card-head b { font-size: 13px; }
+.card-body { padding: 10px; }
+
+/* 내 프사 */
+.me { display: flex; gap: 12px; align-items: center; }
+.me-pic { flex: none; width: 104px; height: 104px; border: 2px solid var(--ink); border-radius: 14px; overflow: hidden; }
+.me-pic svg { display: block; width: 100%; height: 100%; }
+.me-pic.pop { animation: pop 0.35s cubic-bezier(0.2, 1.6, 0.4, 1); }
+@keyframes pop { 40% { transform: scale(1.08); } }
+.me-info { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.me-info b { font-size: 16px; }
+.me-info small { color: var(--ink-soft); }
+.btn { min-height: 38px; padding: 0 14px; border: 2px solid var(--blue-dd); border-radius: 10px; color: #fff; font-weight: 700; text-shadow: 1px 1px 0 rgba(10,30,80,0.5); background: var(--gloss), linear-gradient(#c3aef5, var(--blue)); }
+.btn.ghost { color: var(--ink); text-shadow: none; border-color: var(--ink); background: var(--gloss), linear-gradient(#fff, var(--sky-l)); }
+.btn:active { transform: translateY(1px); }
+.saved { font-size: 11px; color: #2a9d6f; min-height: 16px; }
+
+/* 출석 도장 */
+.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.day { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; color: var(--ink-soft); }
+.stamp { width: 38px; height: 38px; border: 2px dashed #b9c9ea; border-radius: 50%; display: grid; place-items: center; }
+.stamp.on { border: 2px solid #e0485a; background: #fff0f3; color: #e0485a; font-weight: 700; font-size: 11px; transform: rotate(-12deg); }
+.stamp.today { box-shadow: 0 0 0 3px var(--mint); }
+.stamp.bang { animation: bang 0.5s cubic-bezier(0.2, 1.6, 0.4, 1); }
+@keyframes bang { 0% { transform: scale(2.2) rotate(-30deg); opacity: 0; } 100% { transform: scale(1) rotate(-12deg); opacity: 1; } }
+.att-sum { display: flex; justify-content: space-between; margin: 10px 0 6px; font-size: 12px; }
+.att-sum b { color: #e0485a; }
+.track { position: relative; height: 12px; border: 2px solid var(--ink); border-radius: 99px; background: var(--sky-l); overflow: hidden; }
+.track i { display: block; height: 100%; width: 0; background: repeating-linear-gradient(45deg, var(--pink) 0 6px, var(--pink-d) 6px 12px); transition: width 0.4s; }
+.rewards { margin: 8px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.rewards li { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 2px; border: 1px solid var(--sky); border-radius: 8px; font-size: 10px; text-align: center; color: var(--ink-soft); }
+.rewards li svg { width: 34px; height: 34px; border-radius: 6px; }
+.rewards li.got { border-color: #2a9d6f; color: #2a9d6f; background: #effbf6; }
+.rewards li b { font-size: 11px; color: var(--ink); }
+.toast { min-height: 18px; margin: 6px 0 0; text-align: center; font-size: 12px; font-weight: 700; color: #e0485a; }
+
+/* 꾸미기 */
+.parts { display: flex; gap: 4px; overflow-x: auto; margin-bottom: 8px; }
+.part { flex: none; padding: 5px 10px; border: 2px solid var(--ink); border-radius: 99px; background: #fff; font-size: 12px; }
+.part.on { color: #fff; background: var(--blue); border-color: var(--blue-dd); }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 2px 3px; border: 2px solid #c9d8f2; border-radius: 10px; background: #fff; font-size: 10px; }
+.tile svg { width: 56px; height: 56px; border-radius: 6px; }
+.tile.on { border-color: var(--blue); box-shadow: 0 0 0 2px var(--sky); }
+.tile.locked svg { filter: grayscale(1) opacity(0.45); }
+.tile .lock { position: absolute; top: 18px; left: 50%; translate: -50% 0; padding: 1px 6px; border-radius: 99px; color: #fff; background: var(--ink); font-size: 10px; white-space: nowrap; }
+
+/* 이렇게 보여요 */
+.show { display: flex; flex-direction: column; gap: 6px; }
+.show-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--sky); border-radius: 8px; font-size: 12px; }
+.show-row svg { flex: none; width: 28px; height: 28px; border-radius: 5px; }
+.show-row .t { flex: 1; }
+.show-row small { color: var(--ink-soft); }
+.rank-no { flex: none; padding: 1px 8px; border-radius: 99px; color: #fff; background: #e0a800; font-weight: 700; font-size: 11px; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <header class="appbar"><button class="back" type="button" id="back" aria-label="뒤로">◀</button><b>내 프사 꾸미기</b><button class="snd" type="button" id="snd" aria-label="음악 끄기">♪ ON</button></header>
+  <div class="body">
+    <section class="card">
+      <div class="card-body me">
+        <div class="me-pic" id="me-pic"></div>
+        <div class="me-info">
+          <b id="me-name"></b>
+          <small id="me-days"></small>
+          <button class="btn" type="button" id="save">다 했어요 ◀</button>
+          <span class="saved" id="saved"></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><b>★ 출석 도장</b><span id="week-label"></span></div>
+      <div class="card-body">
+        <div class="week" id="week"></div>
+        <p class="toast" id="toast"></p>
+        <div class="att-sum"><span>모은 도장 <b id="total">0</b>개</span><span id="next"></span></div>
+        <div class="track"><i id="track"></i></div>
+        <ul class="rewards" id="rewards"></ul>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><b>♡ 꾸미기</b><span>눌러서 바로 입혀 보기</span></div>
+      <div class="card-body">
+        <div class="parts" id="parts"></div>
+        <div class="tiles" id="tiles"></div>
+      </div>
+    </section>
+
+  </div>
+</div>
+<script type="module">
+import { OPTIONS, LOCKS, DEFAULT, avatarSVG } from './js/avatar.js';
+const $ = (id) => document.getElementById(id);
+const KEY = 'puffy-buddy:avatar';
+const st = JSON.parse(localStorage.getItem(KEY) || 'null') || { look: { ...DEFAULT }, days: [] };
+st.look = { ...DEFAULT, ...st.look };
+for (const k in OPTIONS) if (!OPTIONS[k].some(([v]) => v === st.look[k])) st.look[k] = DEFAULT[k];
+const save = () => localStorage.setItem(KEY, JSON.stringify(st));
+let nick = '익명';
+try { nick = JSON.parse(localStorage.getItem('puffy-buddy:v1')).nick || '익명'; } catch {}
+$('me-name').textContent = `${nick} 님`;
+// 꾸미기 BGM(옷장 속 파란 단추)은 메인 화면이 틀어 줘요. 아이폰은 '여는 터치' 때 바로 켜야 소리가 나서요.
+const host = (() => { try { return parent.avatarMusic ? parent : null; } catch { return null; } })();
+let musicOn = host ? host.avatarMusic.isOn() : true;
+const drawSnd = () => {
+  $('snd').textContent = musicOn ? '♪ ON' : '♪ OFF';
+  $('snd').classList.toggle('off', !musicOn);
+  $('snd').setAttribute('aria-label', musicOn ? '음악 끄기' : '음악 켜기');
+};
+drawSnd();
+$('snd').addEventListener('click', () => {
+  musicOn = !musicOn;
+  drawSnd();
+  if (host) host.avatarMusic.set(musicOn); else parent.postMessage(musicOn ? 'avatar-music-on' : 'avatar-music-off', '*');
+});
+const close = () => {
+  try { if (parent.closeAvatar) { parent.closeAvatar(); return; } } catch {}
+  parent.postMessage('close-avatar', '*');
+};
+$('back').addEventListener('click', close);
+
+// 소리
+let ac = null;
+function bloop(f1, f2, dur = 0.12, vol = 0.07, delay = 0) {
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
+  if (ac.state === 'suspended') ac.resume();
+  const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+
+// 날짜 (한국 시간 기준 하루)
+const DAY = 86400000;
+const keyOf = (ms) => new Date(ms).toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+const nowMs = () => Date.now();
+const total = () => st.days.length;
+const unlocked = (part, val) => { const l = LOCKS.find(([p, v]) => p === part && v === val); return !l || total() >= l[2]; };
+const need = (part, val) => (LOCKS.find(([p, v]) => p === part && v === val) || [])[2];
+
+// 출석: 들어오면 하루 한 번 자동으로 도장 쾅
+let banged = null;
+function attend() {
+  const k = keyOf(nowMs());
+  if (st.days.includes(k)) return;
+  const before = total();
+  st.days.push(k);
+  save();
+  banged = k;
+  const got = LOCKS.filter(([, , n]) => before < n && total() >= n);
+  $('toast').textContent = got.length ? `★ 새 아이템이 풀렸어요! (${got.map(([p, v]) => label(p, v)).join(', ')})` : '오늘 도장 쾅! 내일 또 와요';
+  [0, 0.12].forEach((d, i) => bloop(500 + i * 300, 900 + i * 300, 0.12, 0.06, d));
+  if (got.length) [0.3, 0.42, 0.54].forEach((d, i) => bloop(700 + i * 200, 1100 + i * 200, 0.12, 0.06, d));
+}
+const label = (part, val) => (OPTIONS[part].find(([v]) => v === val) || [, val])[1];
+
+function renderWeek() {
+  const t = nowMs();
+  const dow = (new Date(keyOf(t) + 'T12:00:00+09:00').getUTCDay() + 6) % 7; // 월=0
+  const mon = t - dow * DAY;
+  $('week-label').textContent = '이번 주';
+  $('week').innerHTML = '';
+  '월화수목금토일'.split('').forEach((w, i) => {
+    const k = keyOf(mon + i * DAY);
+    const on = st.days.includes(k);
+    const d = document.createElement('div'); d.className = 'day';
+    const s = document.createElement('span');
+    s.className = `stamp${on ? ' on' : ''}${k === keyOf(t) ? ' today' : ''}${k === banged ? ' bang' : ''}`;
+    s.textContent = on ? '출석' : '';
+    d.append(s, document.createTextNode(`${w} ${Number(k.slice(8))}`));
+    $('week').append(d);
+  });
+  $('total').textContent = total();
+  const nx = LOCKS.find(([, , n]) => total() < n);
+  $('next').textContent = nx ? `${nx[2] - total()}일 더 오면 ${LOCKS.filter(([, , n]) => n === nx[2]).map(([p, v]) => `"${label(p, v)}"`).join(', ')}` : '모든 아이템을 모았어요!';
+  $('track').style.width = `${Math.min(100, (total() / 30) * 100)}%`;
+  $('rewards').innerHTML = '';
+  LOCKS.forEach(([p, v, n]) => {
+    const li = document.createElement('li');
+    li.className = total() >= n ? 'got' : '';
+    li.innerHTML = avatarSVG({ ...st.look, [p]: v }, 34);
+    li.append(Object.assign(document.createElement('b'), { textContent: `${n}일` }), document.createTextNode(label(p, v)));
+    $('rewards').append(li);
+  });
+  $('me-days').textContent = `출석 도장 ${total()}개 · 이 기기 기준`;
+}
+
+// 꾸미기
+const PARTS = [['animal', '동물'], ['fur', '털색'], ['face', '표정'], ['eyewear', '선글라스'], ['hat', '모자'], ['scarf', '목도리'], ['bg', '배경']];
+let part = 'animal';
+function renderParts() {
+  $('parts').innerHTML = '';
+  PARTS.forEach(([k, name]) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = `part${k === part ? ' on' : ''}`; b.textContent = name;
+    b.addEventListener('click', () => { part = k; bloop(700, 900, 0.06, 0.04); renderParts(); renderTiles(); });
+    $('parts').append(b);
+  });
+}
+function renderTiles() {
+  $('tiles').innerHTML = '';
+  OPTIONS[part].forEach(([v, name]) => {
+    const ok = unlocked(part, v);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `tile${st.look[part] === v ? ' on' : ''}${ok ? '' : ' locked'}`;
+    b.innerHTML = avatarSVG({ ...st.look, [part]: v }, 56);
+    b.append(document.createTextNode(name));
+    if (!ok) b.append(Object.assign(document.createElement('span'), { className: 'lock', textContent: `${need(part, v)}일 출석` }));
+    b.addEventListener('click', () => {
+      if (!ok) { $('saved').textContent = `출석 도장 ${need(part, v)}개를 모으면 풀려요`; bloop(400, 300, 0.12, 0.05); return; }
+      st.look[part] = v; save(); bloop(650, 1000, 0.1, 0.05);
+      $('saved').textContent = '✓ 바로 저장돼요';
+      renderMe(true); renderTiles();
+    });
+    $('tiles').append(b);
+  });
+}
+function renderMe(pop) {
+  $('me-pic').innerHTML = avatarSVG(st.look, 104);
+  if (pop) { $('me-pic').classList.remove('pop'); void $('me-pic').offsetWidth; $('me-pic').classList.add('pop'); }
+}
+function renderShow() {
+  const me = avatarSVG(st.look, 28);
+  const other = (look) => avatarSVG({ ...DEFAULT, ...look }, 28);
+  $('show').innerHTML = `
+    <div class="show-row">${me}<span class="t"><b>테스트</b> 님이 다녀갔어요</span><small>방금</small></div>
+    <div class="show-row">${other({ animal: 'rabbit', fur: 'gray', hat: 'beanie', bg: 'mint' })}<span class="t"><b>귤</b> 님이 다녀갔어요</span><small>3분 전</small></div>
+    <div class="show-row"><span class="rank-no">1위</span>${me}<span class="t"><b>테스트</b> <small>· 놀이방 순위표</small></span><b>55점</b></div>`;
+}
+$('save').addEventListener('click', () => { save(); close(); });
+
+attend();
+renderMe(); renderWeek(); renderParts(); renderTiles();
+</script>
+</body>
+</html>

@@ -52,9 +52,10 @@
 
         <!-- 내 정보 -->
         <div class="me">
-          <span class="av av-me" id="me-pix"></span>
+          <button class="av av-me av-btn" type="button" id="me-pix" aria-label="내 프사 꾸미기"></button>
           <div class="me-text">
             <label class="me-label" for="nick">내 대화명 <span class="me-saved" id="nick-msg"></span></label>
+            <button class="me-stamp" type="button" id="me-stamp"></button>
             <form class="me-form" id="nick-form" autocomplete="off">
               <input class="me-input" id="nick" type="text" placeholder="이름을 적어 주세요" enterkeyhint="done">
               <button class="me-ok" type="submit" id="nick-ok">확인</button>
@@ -209,6 +210,7 @@
       </section>
 
         <div class="play-page" id="play-page" hidden><iframe id="play-frame" title="놀이방"></iframe></div>
+        <div class="play-page" id="avatar-page" hidden><iframe id="avatar-frame" title="내 프사 꾸미기"></iframe></div>
     <div class="bubbles" id="bubbles" aria-hidden="true"></div>
     </div>
 

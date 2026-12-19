@@ -3,6 +3,7 @@ import { CONFIG, EMOTES, GREETING } from './config.js';
 import { pix } from './pixels.js';
 import { bgm } from './bgm.js';
 import { todayFortune, drawFortune, todayKey } from './fortune.js';
+import { loadAv, attendToday, avatarOf } from './avatar-store.js';
 import { countVisit, loadFootprints, addFootprint, loadQna, loadScores, watchStatus } from './live.js';
 
 const $ = (id) => document.getElementById(id);
@@ -62,7 +63,43 @@ const sfx = {
 $('st-signal').innerHTML = pix('signal', 2);
 $('st-battery').innerHTML = pix('battery', 2);
 $('logo-pix').innerHTML = pix('cloud', 2);
-$('me-pix').innerHTML = pix('heart', 3);
+// 내 프사 + 출석 도장
+let attendFresh = false;
+function drawMe() {
+  const st = loadAv();
+  $('me-pix').innerHTML = avatarOf(st.look, 48);
+  $('me-stamp').textContent = attendFresh ? `★ 출석 도장 쾅! ${st.days.length}일째` : `★ 출석 ${st.days.length}일`;
+  $('me-stamp').classList.toggle('fresh', attendFresh);
+}
+attendFresh = attendToday().fresh;
+drawMe();
+// 꾸미기 화면 BGM: 따로 된 플레이어(같은 엔진을 한 벌 더 불러와요)
+let dressBgm = null;
+let dressOn = true;
+Promise.all([import('./bgm.js?dress'), import('./dress-track.js')]).then(([m, t]) => {
+  dressBgm = m.bgm;
+  const d = () => document.createElement('span');
+  dressBgm.init({ root: d(), name: d(), time: d(), play: d() }, [t.DRESS]);
+}).catch((err) => console.warn(err));
+window.avatarMusic = {
+  isOn: () => dressOn && !!store.sound,
+  set(on) { dressOn = on; if (on) dressBgm?.play(); else dressBgm?.stop(); },
+};
+const openAvatar = () => {
+  sfx.open();
+  if (bgm.playing) { bgm.stop(); $('bgm-state').textContent = '잠깐 멈춤'; }
+  if (dressOn && store.sound) dressBgm?.play();
+  $('avatar-frame').src = 'avatar.html';
+  $('avatar-page').hidden = false;
+};
+function closeAvatar() {
+  if ($('avatar-page').hidden) return;
+  dressBgm?.stop();
+  sfx.back(); $('avatar-page').hidden = true; attendFresh = false; drawMe(); renderFoot(feet);
+}
+window.closeAvatar = closeAvatar;
+$('me-pix').addEventListener('click', openAvatar);
+$('me-stamp').addEventListener('click', openAvatar);
 const ownerImg = () => `<img class="av-img" src="${CONFIG.ownerPhoto}" alt="">`;
 $('owner-pix').insertAdjacentHTML('afterbegin', ownerImg());
 $('chat-pix').insertAdjacentHTML('afterbegin', ownerImg());
@@ -473,7 +510,10 @@ function renderFoot(list, fresh = false) {
   if (!list.length) { ul.append(el('li', 'foot-empty', '아직 아무도 없어요. 첫 발자국을 남겨 주세요!')); return; }
   list.forEach((f, i) => {
     const li = el('li', fresh && i === 0 ? 'is-new' : '');
-    li.append(el('span', '', `${f.nick}님이 다녀갔어요`), el('small', '', ago(f.at)));
+    const who = el('span', 'fa');
+    who.innerHTML = avatarOf(f.look, 20);
+    who.append(el('span', '', `${f.nick}님이 다녀갔어요`));
+    li.append(who, el('small', '', ago(f.at)));
     ul.append(li);
   });
 }
@@ -488,12 +528,12 @@ $('foot-btn').addEventListener('click', async () => {
   const name = myName();
   $('foot-btn').disabled = true;
   try {
-    await addFootprint(name);
+    await addFootprint(name, loadAv().look);
     store.footDay = day;
     save();
     footDone();
     sfx.done();
-    feet.unshift({ nick: name, at: new Date() });
+    feet.unshift({ nick: name, look: loadAv().look, at: new Date() });
     renderFoot(feet.slice(0, 20), true);
   } catch (err) {
     console.warn(err);
@@ -669,6 +709,8 @@ $('open-play').addEventListener('click', () => {
   $('play-page').hidden = false;
 });
 window.addEventListener('message', (e) => {
+  if (e.data === 'close-avatar') { closeAvatar(); return; }
+  if (e.data === 'avatar-music-on' || e.data === 'avatar-music-off') { window.avatarMusic.set(e.data === 'avatar-music-on'); return; }
   if (e.source !== $('play-frame').contentWindow) return;
   if (e.data === 'close-play') { sfx.back(); $('play-page').hidden = true; showTopScore(); }
   if (e.data === 'scores-updated') showTopScore();

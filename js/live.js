@@ -35,12 +35,15 @@ export async function loadFootprints() {
   const { db, fs } = await load();
   const q = fs.query(fs.collection(db, 'footprints'), fs.orderBy('createdAt', 'desc'), fs.limit(20));
   const snap = await fs.getDocs(q);
-  return snap.docs.map((d) => ({ nick: d.data().nick, at: d.data().createdAt?.toDate?.() || new Date() }));
+  return snap.docs.map((d) => ({ nick: d.data().nick, look: d.data().look || null, at: d.data().createdAt?.toDate?.() || new Date() }));
 }
 
-export async function addFootprint(nick) {
+export async function addFootprint(nick, look) {
   const { db, fs } = await load();
-  await fs.addDoc(fs.collection(db, 'footprints'), { nick, createdAt: fs.serverTimestamp() });
+  const col = fs.collection(db, 'footprints');
+  // 보안 규칙이 아직 예전 것이면 프사 없이 한 번 더 시도해요
+  try { await fs.addDoc(col, { nick, look, createdAt: fs.serverTimestamp() }); }
+  catch (err) { if (err?.code !== 'permission-denied') throw err; await fs.addDoc(col, { nick, createdAt: fs.serverTimestamp() }); }
 }
 
 // 공개된 Q&A: 최신 것부터 100개까지
@@ -56,12 +59,15 @@ export async function loadScores() {
   const { db, fs } = await load();
   const q = fs.query(fs.collection(db, 'scores'), fs.orderBy('score', 'desc'), fs.limit(10));
   const snap = await fs.getDocs(q);
-  return snap.docs.map((d) => ({ id: d.id, name: d.data().name, score: d.data().score, round: d.data().round }));
+  return snap.docs.map((d) => ({ id: d.id, name: d.data().name, score: d.data().score, round: d.data().round, look: d.data().look || null }));
 }
 
-export async function addScore(name, score, round) {
+export async function addScore(name, score, round, look) {
   const { db, fs } = await load();
-  const ref = await fs.addDoc(fs.collection(db, 'scores'), { name, score, round, createdAt: fs.serverTimestamp() });
+  const col = fs.collection(db, 'scores');
+  let ref;
+  try { ref = await fs.addDoc(col, { name, score, round, look, createdAt: fs.serverTimestamp() }); }
+  catch (err) { if (err?.code !== 'permission-denied') throw err; ref = await fs.addDoc(col, { name, score, round, createdAt: fs.serverTimestamp() }); }
   return ref.id;
 }
 

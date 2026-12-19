@@ -54,6 +54,8 @@ canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; 
 .rank { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .rank li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; }
 .rank .no { flex: none; width: 40px; text-align: center; font-weight: 700; font-size: 12px; color: var(--ink-soft); }
+.rank .rav { flex: none; width: 26px; height: 26px; }
+.rank .rav svg { display: block; border-radius: 6px; }
 .rank .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rank b { color: var(--blue-d); }
 .rank .rd { flex: none; padding: 0 6px; border-radius: 99px; font-size: 10px; color: var(--ink-soft); background: var(--sky-l); }
@@ -289,7 +291,7 @@ function endGame(quiet, cleared) {
     btn.disabled = true; btn.textContent = '올리는 중';
     try {
       const live = await import('./js/live.js');
-      const id = await live.addScore(name, finalScore, finalRound);
+      const id = await live.addScore(name, finalScore, finalRound, (await import('./js/avatar-store.js')).loadAv().look);
       save.name = name;
       save.mine = (save.mine || []).concat(id).slice(-50);
       store();
@@ -318,11 +320,13 @@ raf = requestAnimationFrame(loop);
 
 // ===== 순위표 (Firebase: 모든 방문자가 함께) =====
 let topList = [];
+let avMod = null;
 let rankState = 'loading';
 function rankOf(sc) { return topList.filter((x) => x.score > sc).length + 1; }
 async function refreshRank() {
   try {
     const live = await import('./js/live.js');
+    avMod = avMod || await import('./js/avatar-store.js');
     topList = await live.loadScores();
     rankState = 'ok';
   } catch (err) {
@@ -343,10 +347,11 @@ function renderRank() {
     const li = document.createElement('li');
     li.className = `${i < 3 ? `top top${i + 1}` : ''}${mine.includes(x.id) ? ' mine' : ''}`;
     const no = document.createElement('span'); no.className = 'no'; no.textContent = `${i + 1}위`;
+    const av = document.createElement('span'); av.className = 'rav'; av.innerHTML = avMod ? avMod.avatarOf(x.look, 26) : '';
     const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = x.name;
     const rd = document.createElement('span'); rd.className = `rd${x.round === 2 ? ' clear' : ''}`; rd.textContent = x.round === 2 ? '완주' : '1R';
     const sc = document.createElement('b'); sc.textContent = `${x.score}점`;
-    li.append(no, nm, rd, sc);
+    li.append(no, av, nm, rd, sc);
     ol.append(li);
   });
 }
