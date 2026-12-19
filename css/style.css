@@ -888,3 +888,8 @@ button.hompy-pic::after { content: '↻ 소개'; position: absolute; right: -4px
 .day-line { display: flex; align-items: center; gap: 8px; margin: 10px 4px 4px; font-size: 10px; color: var(--ink-soft); }
 .day-line::before, .day-line::after { content: ''; flex: 1; height: 1px; background: repeating-linear-gradient(90deg, var(--sky) 0 4px, transparent 4px 7px); }
 .day-line span { padding: 1px 10px; border-radius: 99px; background: rgba(255, 255, 255, 0.8); border: 1px solid var(--sky); }
+/* 보낸 쪽지 표시는 이름 옆에, 우체통 자리는 비워 두기 */
+.friends-area .buddy { padding-right: 88px; }
+.name-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.name-row .badge { font-size: 10px; padding: 0 7px; }
+.name-row .badge[hidden] { display: none; }
