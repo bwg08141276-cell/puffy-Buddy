@@ -27,7 +27,16 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .phone { width: 100vw !important; height: 100dvh !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
 .appbar small { font-size: 10px; opacity: 0.9; }
 .memo { flex: none; margin: 0; padding: 6px 12px; font-size: 11px; color: #dff2ff; background: var(--ink); }
-.tabs { flex: none; display: grid; grid-template-columns: 1fr 1fr; border-bottom: 2px solid var(--ink); }
+.tabs { flex: none; display: grid; grid-template-columns: 1fr 1fr 1fr; border-bottom: 2px solid var(--ink); }
+.tab { font-size: 12px; }
+.pop { position: absolute; left: 50%; top: 42%; translate: -50% 0; font-weight: 700; font-size: 16px; color: #ffe27a; text-shadow: 2px 2px 0 #1b2a5c; pointer-events: none; opacity: 0; }
+.pop.show { animation: popup 0.7s ease-out; }
+@keyframes popup { 0% { opacity: 0; transform: scale(0.6); } 20% { opacity: 1; transform: scale(1.15); } 100% { opacity: 0; transform: translateY(-14px); } }
+.rank-sw { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.rank-sw button { padding: 6px 0; border: 2px solid var(--ink); border-radius: 99px; background: #fff; font-size: 12px; font-weight: 700; color: var(--ink-soft); }
+.rank-sw button.on { color: #fff; background: var(--blue); border-color: var(--blue-dd); }
+.rank-box { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.rank-box[hidden] { display: none; }
 .tab { padding: 9px 0; border: 0; background: var(--sky-l); font-weight: 700; color: var(--ink-soft); }
 .tab.on { background: #fff; color: var(--blue-d); box-shadow: inset 0 -3px 0 var(--blue); }
 .pane { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 10px; gap: 8px; }
@@ -74,6 +83,7 @@ canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; 
   <header class="appbar"><button class="back" type="button" id="back" aria-label="뒤로">◀</button><b>놀이방 ★</b><button class="snd" type="button" id="snd" aria-label="게임 음악 끄기">♪ ON</button></header>
   <nav class="tabs">
     <button class="tab on" type="button" data-tab="snow">❄ 눈송이 받기</button>
+    <button class="tab" type="button" data-tab="gift">★ 선물 쌓기</button>
     <button class="tab" type="button" data-tab="rank">♛ 순위표</button>
   </nav>
 
@@ -96,10 +106,37 @@ canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; 
     <p class="legend">라운드마다 25초. 두 라운드 점수를 합쳐서 순위표에 올려요.</p>
   </section>
 
+  <!-- 2. 선물 쌓기 -->
+  <section class="pane" id="pane-gift" hidden>
+    <div class="hud">
+      <span>쌓은 선물<b id="g-sc">0</b></span>
+      <span>퍼펙트<b id="g-pf">0</b></span>
+      <span>점수<b id="g-pt">0</b></span>
+      <span>최고<b id="g-best">0</b></span>
+    </div>
+    <div class="stage" id="g-stage">
+      <canvas id="g-cv" width="360" height="480"></canvas>
+      <span class="pop" id="g-pop"></span>
+      <div class="overlay" id="g-ov">
+        <h2>★ 선물 쌓기</h2>
+        <p>크레인이 선물을 들고 좌우로 흔들려요.<br>화면을 톡 누르면 선물이 떨어져요.<br><br>아래 선물 위에 올리면 +1,<br>딱 맞게 올리면 PERFECT +3!<br>나무 받침대나 아래 선물을 벗어나면 와르르, 끝.</p>
+        <button class="big" type="button" id="g-start">시작하기</button>
+      </div>
+    </div>
+    <p class="legend">높이 쌓을수록 크레인이 빨라지고, 10개부터는 바람도 불어요.</p>
+  </section>
+
   <!-- 순위표 -->
   <section class="pane" id="pane-rank" hidden>
-    <div class="rank-head"><b>❄ 눈송이 받기 명예의 전당</b><span>TOP 10</span></div>
-    <ol class="rank" id="rank"></ol>
+    <div class="rank-sw"><button class="on" type="button" data-board="snow">❄ 눈송이 받기</button><button type="button" data-board="gift">★ 선물 쌓기</button></div>
+    <div class="rank-box" id="board-snow">
+      <div class="rank-head"><b>❄ 눈송이 받기 명예의 전당</b><span>TOP 10</span></div>
+      <ol class="rank" id="rank"></ol>
+    </div>
+    <div class="rank-box" id="board-gift" hidden>
+      <div class="rank-head"><b>★ 선물 쌓기 명예의 전당</b><span>TOP 10</span></div>
+      <ol class="rank" id="g-rank"></ol>
+    </div>
     <p class="legend">모든 방문자의 기록이 이 순위표에 모여요. 이름은 12자까지, 한 판에 한 번 올릴 수 있어요.</p>
   </section>
 </div>
@@ -164,8 +201,7 @@ $('snd').addEventListener('click', () => {
 // ===== 탭 =====
 document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => {
   document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('on', b === t));
-  $('pane-snow').hidden = t.dataset.tab !== 'snow';
-  $('pane-rank').hidden = t.dataset.tab !== 'rank';
+  ['snow', 'gift', 'rank'].forEach((k) => { $('pane-' + k).hidden = t.dataset.tab !== k; });
   if (t.dataset.tab !== 'snow') endGame(true);
   bloop(700, 900, 0.06, 0.04);
 }));
@@ -358,6 +394,244 @@ function renderRank() {
 renderRank();
 refreshRank();
 document.querySelector('.tab[data-tab=rank]').addEventListener('click', refreshRank);
+</script>
+<script>
+// ===== 2. 선물 쌓기 (산타의 포장 공방) =====
+(() => {
+  const STACK = {
+  title: '산타의 포장 공방',
+  bpm: 132,
+  wave: 'square',
+  leadVol: 0.026,
+  leadLen: 0.5,
+  leadBell: 0.014,
+  padWave: 'triangle',
+  padVol: 0.013,
+  bells: 'odd',
+  jingle: true,
+  bassVol: 0.08,
+  lead: [
+    'E5 G5 C6 G5 E5 G5 C6 -', 'A5 - E5 - C5 E5 A5 -', 'F5 A5 C6 - A5 F5 C5 -', 'D5 - G5 - B5 A5 G5 -',
+    'C6 - G5 E5 C5 - E5 G5', 'G#5 - B5 - D6 - B5 G#5', 'A5 C6 E6 - C6 - A5 -', 'G5 - D5 - B4 - D5 -',
+    'A5 - A5 C6 - A5 G5 F5', 'G5 - G5 B5 - G5 F5 D5', 'E5 G5 B5 - G5 E5 B4 -', 'C5 E5 A5 - E5 - C6 -',
+    'D6 - A5 F5 D5 F5 A5 -', 'B5 - G5 D5 G5 B5 D6 -', 'E6 - C6 G5 E5 G5 C6 E6', 'C6 - G5 - C6 - - -',
+  ],
+  chords: [
+    'C3 E3 G3 B3', 'A2 C3 E3 G3', 'F2 A2 C3 E3', 'G2 B2 D3 F3',
+    'C3 E3 G3 B3', 'E2 G#2 B2 D3', 'A2 C3 E3 G3', 'G2 B2 D3 F3',
+    'F2 A2 C3 E3', 'G2 B2 D3 F3', 'E2 G2 B2 D3', 'A2 C3 E3 G3',
+    'D3 F3 A3 C4', 'G2 B2 D3 F3', 'C3 E3 G3 B3', 'C3 E3 G3 C4',
+  ],
+  bass: ['C2', 'A1', 'F1', 'G1', 'C2', 'E2', 'A1', 'G1', 'F1', 'G1', 'E2', 'A1', 'D2', 'G1', 'C2', 'C2'],
+};
+  let smusic = null;
+  import('./js/bgm.js?stack').then((m) => { smusic = m.bgm; const d = () => document.createElement('span'); smusic.init({ root: d(), name: d(), time: d(), play: d() }, [STACK]); }).catch(() => {});
+  const sPlay = () => { if (smusic && musicOn && !smusic.playing) smusic.play(); };
+  const sStop = () => { if (smusic && smusic.playing) smusic.stop(); };
+
+  const sfx = {
+    drop: () => bloop(700, 300, 0.15, 0.05),
+    land: () => bloop(300, 520, 0.1, 0.08, 'triangle'),
+    perfect: () => { bloop(880, 1320, 0.12, 0.06); setTimeout(() => bloop(1320, 1760, 0.14, 0.05), 80); },
+    crash: () => [0, 90, 180, 270].forEach((d, i) => setTimeout(() => bloop(400 - i * 60, 120, 0.18, 0.07, 'square'), d)),
+  };
+
+  const gifts = Array.from({ length: 18 }, (_, i) => Object.assign(new Image(), { src: `images/gifts/g${String(i + 1).padStart(2, '0')}.png` }));
+  const cv = $('g-cv'), c = cv.getContext('2d');
+  const W = 180, H = 240, BOX = 26, STEP = 20, GROUND = 214;
+  const flakes = Array.from({ length: 40 }, () => ({ x: Math.random() * W, y: Math.random() * H, v: 6 + Math.random() * 10 }));
+  let running = false, tower, cur, falling, debris, camY, camTarget, t0, points, perfects, combo, last = 0, stacked = 0;
+  const n = () => tower.length - 1;
+  $('g-best').textContent = save.gBest || 0;
+
+  function reset() {
+    tower = [{ x: W / 2, w: 64, base: true }];
+    debris = []; camY = 0; camTarget = 0; points = 0; perfects = 0; combo = 0;
+    nextBox();
+    $('g-sc').textContent = 0; $('g-pf').textContent = 0; $('g-pt').textContent = 0;
+  }
+  function nextBox() { cur = { img: gifts[Math.floor(Math.random() * gifts.length)], phase: Math.random() * 6 }; falling = null; }
+  const speed = () => Math.min(1.5 + n() * 0.12, 4.2);
+  const amp = () => Math.min(48 + n() * 2, 66);
+  function hookX(time) {
+    let x = W / 2 + Math.sin(cur.phase + time * speed()) * amp();
+    if (n() >= 10) x += Math.sin(time * 0.7) * 8; // 바람
+    return x;
+  }
+  const nowSec = () => performance.now() / 1000;
+  function drop() {
+    if (!running || falling || !cur) return;
+    falling = { x: hookX(nowSec() - t0), y: camY + 44, vy: 40, img: cur.img };
+    sfx.drop();
+  }
+  function popup(t) { const p = $('g-pop'); p.textContent = t; p.classList.remove('show'); void p.offsetWidth; p.classList.add('show'); }
+  function land() {
+    const top = tower[tower.length - 1];
+    const dx = falling.x - top.x;
+    const limit = top.base ? top.w / 2 : BOX * 0.55;
+    if (Math.abs(dx) > limit) { crash(dx); return; }
+    let x = falling.x;
+    if (!top.base && Math.abs(dx) <= 2.5) {
+      x = top.x; perfects++; combo++; points += 3;
+      popup(combo > 1 ? `PERFECT x${combo}!` : 'PERFECT!'); sfx.perfect();
+    } else { combo = 0; points += 1; sfx.land(); }
+    tower.push({ x, img: falling.img, squash: 1 });
+    $('g-sc').textContent = n(); $('g-pf').textContent = perfects; $('g-pt').textContent = points;
+    if (n() >= 6) camTarget = -(n() - 5) * STEP;
+    nextBox();
+  }
+  function crash(dx) {
+    running = false; stacked = n();
+    const dir = dx > 0 ? 1 : -1;
+    debris.push({ x: falling.x, y: falling.y, vx: dir * 40, vy: -20, rot: 0, vr: dir * 6, img: falling.img });
+    for (let i = 0; i < Math.min(3, n()); i++) {
+      const b = tower.pop();
+      debris.push({ x: b.x, y: GROUND - 4 - (tower.length - 1) * STEP - BOX, vx: dir * (20 + Math.random() * 30), vy: -30 - Math.random() * 20, rot: 0, vr: dir * (3 + Math.random() * 4), img: b.img });
+    }
+    falling = null; cur = null;
+    sfx.crash(); sStop();
+    setTimeout(gameOver, 1100);
+  }
+
+  function draw(ms) {
+    const now = ms / 1000;
+    const dt = Math.min(0.05, last ? now - last : 0); last = now;
+    if (!$('pane-gift').hidden) {
+      c.setTransform(2, 0, 0, 2, 0, 0);
+      c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+      const sky = c.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0, '#1d2f6b'); sky.addColorStop(0.7, '#3a5aa8'); sky.addColorStop(1, '#7fa8e8');
+      c.fillStyle = sky; c.fillRect(0, 0, W, H);
+      c.fillStyle = 'rgba(255,255,255,0.8)';
+      flakes.forEach((s) => { s.y += s.v * dt; if (s.y > H) { s.y = -2; s.x = Math.random() * W; } c.fillRect(Math.round(s.x), Math.round(s.y), 1, 1); });
+      camY += (camTarget - camY) * Math.min(1, dt * 6);
+      c.save(); c.translate(0, -camY);
+      c.fillStyle = '#e8f3ff'; c.fillRect(0, GROUND, W, 60);
+      c.fillStyle = '#b9d4f5'; c.fillRect(0, GROUND, W, 2);
+      c.fillStyle = '#8a5a3a'; c.fillRect(W / 2 - 32, GROUND - 4, 64, 6);
+      c.fillStyle = '#b07a52'; c.fillRect(W / 2 - 32, GROUND - 4, 64, 2);
+      if (catImg.complete) { c.imageSmoothingEnabled = false; c.drawImage(catImg, 8, GROUND - 2, 26, 26); c.imageSmoothingEnabled = true; }
+      tower.forEach((b, i) => {
+        if (b.base) return;
+        b.squash = Math.max(0, (b.squash || 0) - dt * 5);
+        const sq = b.squash * 3;
+        c.drawImage(b.img, Math.round(b.x - BOX / 2 - sq / 2), Math.round(GROUND - 4 - (i - 1) * STEP - BOX + sq), BOX + sq, BOX - sq);
+      });
+      if (falling) {
+        falling.vy += 520 * dt; falling.y += falling.vy * dt;
+        const floor = GROUND - 4 - n() * STEP - BOX;
+        if (falling.y >= floor) { falling.y = floor; land(); }
+        else c.drawImage(falling.img, Math.round(falling.x - BOX / 2), Math.round(falling.y), BOX, BOX);
+      }
+      debris.forEach((d) => {
+        if (!d.rest) { d.vy += 420 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.rot += d.vr * dt; }
+        const snowY = GROUND + 14 - BOX;
+        if (!d.rest && d.y >= snowY) { d.y = snowY; d.rest = true; d.rot = Math.round(d.rot / (Math.PI / 2)) * (Math.PI / 2); }
+        c.save(); c.translate(d.x, d.y + BOX / 2); c.rotate(d.rot); c.drawImage(d.img, -BOX / 2, -BOX / 2, BOX, BOX); c.restore();
+      });
+      c.restore();
+      c.fillStyle = '#ffd23f'; c.fillRect(0, 10, W, 4);
+      c.fillStyle = '#1b2a5c'; for (let x = 0; x < W; x += 8) c.fillRect(x, 10, 4, 4);
+      if (cur) {
+        const hx = Math.round(running ? hookX(now - t0) : W / 2);
+        c.fillStyle = '#e0485a'; c.fillRect(hx - 7, 6, 14, 9);
+        c.fillStyle = '#fff'; c.fillRect(hx - 5, 8, 3, 2);
+        c.fillStyle = '#dfe8ff'; c.fillRect(hx, 15, 1, falling ? 6 : 20);
+        if (!falling) c.drawImage(cur.img, hx - BOX / 2, 35, BOX, BOX);
+        if (!falling && running) { c.fillStyle = 'rgba(255,255,255,0.25)'; for (let y = 64; y < H; y += 6) c.fillRect(hx, y, 1, 3); }
+      }
+      c.fillStyle = 'rgba(255,255,255,0.85)'; c.font = '8px Galmuri11'; c.fillText(`${n()}층`, W - 26, 28);
+    }
+    requestAnimationFrame(draw);
+  }
+
+  function start() {
+    audio(); reset(); running = true; t0 = nowSec(); $('g-ov').hidden = true; sPlay();
+  }
+  function stop() { // 탭을 옮기거나 뒤로 갈 때
+    sStop();
+    if (running) { running = false; reset(); $('g-ov').hidden = false; }
+  }
+  $('g-start').addEventListener('click', start);
+  $('g-stage').addEventListener('pointerdown', (e) => { if (!e.target.closest('.overlay')) drop(); });
+  document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => { if (t.dataset.tab !== 'gift') stop(); }));
+  $('back').addEventListener('click', stop);
+  $('snd').addEventListener('click', () => { if (musicOn && running) sPlay(); else sStop(); });
+
+  function gameOver() {
+    const sc = points, boxes = stacked;
+    const isBest = sc > (save.gBest || 0);
+    if (isBest) { save.gBest = sc; store(); $('g-best').textContent = sc; }
+    if (!save.name) { try { save.name = (JSON.parse(localStorage.getItem('puffy-buddy:v1') || '{}').nick || '').slice(0, 12); } catch { /* 없음 */ } }
+    const ov = $('g-ov');
+    ov.innerHTML = `<h2>와르르!</h2><p>선물 <b>${boxes}</b>개 · 퍼펙트 <b>${perfects}</b>번<br>점수 <b>${sc}</b>점${isBest ? ' · 내 최고 기록!' : ''}<br>${boxes >= 20 ? '산타도 놀랄 탑이에요!' : boxes >= 10 ? '오 제법 높은데요?' : '한 번 더 쌓아 볼까요..?'}</p>
+      <form class="post" id="g-post"><input id="g-name" maxlength="12" placeholder="이름 적기"><button class="big small" type="submit">올리기</button></form>
+      <button class="big" type="button" id="g-again">다시 하기</button>`;
+    $('g-name').value = save.name || '';
+    $('g-again').addEventListener('click', start);
+    $('g-post').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = $('g-name').value.trim().slice(0, 12);
+      if (!name) { $('g-name').focus(); return; }
+      const btn = $('g-post').querySelector('button');
+      btn.disabled = true; btn.textContent = '올리는 중';
+      try {
+        const live = await import('./js/live.js');
+        const id = await live.addStackScore(name, sc, boxes, (await import('./js/avatar-store.js')).loadAv().look);
+        save.name = name; save.gMine = (save.gMine || []).concat(id).slice(-50); store();
+        await refresh();
+        const at = list.findIndex((x) => x.id === id) + 1;
+        $('g-post').outerHTML = `<p>순위표에 올렸어요! ${at ? `${at}위 ♡` : '(TOP 10 밖이에요)'}</p>`;
+        bloop(700, 1300, 0.15, 0.06);
+      } catch (err) {
+        console.warn(err);
+        btn.disabled = false; btn.textContent = '다시 올리기';
+        bloop(300, 140, 0.2, 0.07, 'triangle');
+      }
+    });
+    ov.hidden = false;
+  }
+
+  // 순위표
+  let list = [], state = 'loading', av = null;
+  async function refresh() {
+    try {
+      const live = await import('./js/live.js');
+      av = av || await import('./js/avatar-store.js');
+      list = await live.loadStackScores(); state = 'ok';
+    } catch (err) { console.warn(err); state = 'error'; }
+    render();
+  }
+  function render() {
+    const ol = $('g-rank'); ol.textContent = '';
+    const msg = (t) => { const li = document.createElement('li'); li.className = 'empty'; li.textContent = t; ol.append(li); };
+    if (state === 'loading') return msg('불러오는 중…');
+    if (state === 'error') return msg('순위표를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.');
+    if (!list.length) return msg('아직 기록이 없어요. 첫 1위가 되어 보세요!');
+    const mine = save.gMine || [];
+    list.forEach((x, i) => {
+      const li = document.createElement('li');
+      li.className = `${i < 3 ? `top top${i + 1}` : ''}${mine.includes(x.id) ? ' mine' : ''}`;
+      const no = document.createElement('span'); no.className = 'no'; no.textContent = `${i + 1}위`;
+      const a = document.createElement('span'); a.className = 'rav'; a.innerHTML = av ? av.avatarOf(x.look, 26) : '';
+      const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = x.name;
+      const rd = document.createElement('span'); rd.className = 'rd'; rd.textContent = `${x.boxes || 0}층`;
+      const sc = document.createElement('b'); sc.textContent = `${x.score}점`;
+      li.append(no, a, nm, rd, sc); ol.append(li);
+    });
+  }
+  document.querySelectorAll('.rank-sw button').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('.rank-sw button').forEach((x) => x.classList.toggle('on', x === b));
+    $('board-snow').hidden = b.dataset.board !== 'snow';
+    $('board-gift').hidden = b.dataset.board !== 'gift';
+    if (b.dataset.board === 'gift') refresh();
+    bloop(700, 900, 0.06, 0.04);
+  }));
+  document.querySelector('.tab[data-tab=rank]').addEventListener('click', () => { if (!$('board-gift').hidden) refresh(); });
+  reset();
+  render(); refresh();
+  requestAnimationFrame(draw);
+})();
 </script>
 </body>
 </html>

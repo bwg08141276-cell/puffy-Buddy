@@ -79,3 +79,17 @@ export async function watchStatus(cb) {
     cb(d && d.text ? { text: d.text, at: d.updatedAt?.toDate?.() || null } : null);
   }, (err) => { console.warn(err); cb(null); });
 }
+
+// 선물 쌓기 순위표: 점수 높은 순 10개
+export async function loadStackScores() {
+  const { db, fs } = await load();
+  const q = fs.query(fs.collection(db, 'stackScores'), fs.orderBy('score', 'desc'), fs.limit(10));
+  const snap = await fs.getDocs(q);
+  return snap.docs.map((d) => ({ id: d.id, name: d.data().name, score: d.data().score, boxes: d.data().boxes, look: d.data().look || null }));
+}
+
+export async function addStackScore(name, score, boxes, look) {
+  const { db, fs } = await load();
+  const ref = await fs.addDoc(fs.collection(db, 'stackScores'), { name, score, boxes, look, createdAt: fs.serverTimestamp() });
+  return ref.id;
+}

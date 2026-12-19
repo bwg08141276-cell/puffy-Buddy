@@ -88,6 +88,22 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // 놀이방 선물 쌓기 순위표: 누구나 보기(10개씩)·올리기, 고치기 불가, 지우기는 관리자
+    match /stackScores/{id} {
+      allow list: if request.query.limit <= 10;
+      allow create: if request.resource.data.keys().hasOnly(["name", "score", "boxes", "look", "createdAt"])
+        && okLook(request.resource.data)
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 12
+        && request.resource.data.score is int
+        && request.resource.data.score >= 0 && request.resource.data.score <= 600
+        && request.resource.data.boxes is int
+        && request.resource.data.boxes >= 0 && request.resource.data.boxes <= 200
+        && request.resource.data.score <= request.resource.data.boxes * 3
+        && request.resource.data.createdAt == request.time;
+      allow delete: if isAdmin();
+    }
+
     // 공개 Q&A 다이어리: 누구나 보기, 관리자만 쓰기·고치기·내리기
     match /qna/{id} {
       // 2026-12-24 00:00 (한국 시간)부터 누구나 보기. 그 전엔 관리자만
