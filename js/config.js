@@ -8,7 +8,7 @@ export const CONFIG = {
   mood: '설렘',        // 오늘의 기분 (설렘, 행복, 졸림, 바쁨, 우울, 신남 중 하나)
   maxLength: 1000,     // 쪽지 최대 글자 수
   nickMax: 12,         // 보내는 이 이름 최대 글자 수
-  cooldownSec: 30,     // 쪽지 보낸 뒤 다음 쪽지까지 기다리는 시간
+  cooldownSec: 10,     // 쪽지 보낸 뒤 다음 쪽지까지 기다리는 시간
   dailyLimit: 10,
   // 답장 노트 여는 때(한국 시간). 바꾸면 firestore.rules 의 날짜도 같이 바꿔야 해요
   qnaOpenAt: '2026-12-24T00:00:00+09:00',
