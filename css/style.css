@@ -442,7 +442,7 @@ button { cursor: pointer; }
 /* 운세 */
 .luck { align-items: stretch; }
 .luck-box { flex: 1; display: grid; place-items: center; min-height: 54px; padding: 4px; border-radius: 6px; background: repeating-linear-gradient(45deg, #fff6fb 0 6px, #ffeef6 6px 12px); text-align: center; }
-.capsule { width: 30px; height: 30px; border: 2px solid var(--ink); border-radius: 50%; background: linear-gradient(#ffb3d1 50%, #fff 50%); }
+.capsule { width: 36px; height: 38px; background: url('../images/capsule.png') center / contain no-repeat; filter: drop-shadow(1px 2px 0 rgba(27, 42, 92, 0.25)); }
 .capsule.shake { animation: shake 0.12s linear 6; }
 @keyframes shake { 25% { transform: rotate(-14deg); } 75% { transform: rotate(14deg); } }
 .luck.done { grid-column: 1 / -1; }
