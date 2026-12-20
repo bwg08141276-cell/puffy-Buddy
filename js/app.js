@@ -1,6 +1,5 @@
 // ===== Puffy Buddy: 친구 목록, 대화창, 쪽지 보내기 =====
 import { shrinkPhoto, openViewer } from './photo.js';
-import { pingNewNote } from './notify.js';
 import { CONFIG, EMOTES, GREETING, AUTO_CHAT } from './config.js';
 import { pix, cloudFace } from './pixels.js';
 import { bgm } from './bgm.js';
@@ -563,7 +562,6 @@ $('composer').addEventListener('submit', async (e) => {
   }
 
   bubble.setState('ok');
-  pingNewNote(); // 닷지♡ 폰으로 알림 (실패해도 쪽지는 이미 저장됨)
   if (item.code) bubble.row.querySelector('.meta').append(el('span', 'code', `번호표 ${item.code}`));
   sfx.done();
   soapBubbles();
