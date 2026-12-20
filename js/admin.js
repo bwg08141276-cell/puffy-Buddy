@@ -1,7 +1,7 @@
 // ===== 관리자 쪽지함: 로그인한 관리자만 쪽지를 읽을 수 있어요 (보안 규칙이 막아 줘요) =====
 import { db, auth } from './firebase.js';
 import { CONFIG } from './config.js';
-import { pingNewNote } from './notify.js';
+import { pingNewNote, lastNotifyError } from './notify.js';
 import { signInWithEmailAndPassword, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 import { collection, query, orderBy, onSnapshot, doc, updateDoc, deleteDoc, setDoc, getDocs, addDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 
@@ -192,8 +192,9 @@ $('ntfy-test').addEventListener('click', async () => {
   b.disabled = true;
   const ok = await pingNewNote('시험 알림이에요 ♡', '알림이 잘 오네요!');
   b.disabled = false;
-  b.textContent = ok ? '보냈어요 ✓' : '못 보냈어요';
-  setTimeout(() => { b.textContent = '시험 알림'; }, 2500);
+  b.textContent = ok ? '보냈어요 ✓' : ok === null ? '보냈어요(확인 불가)' : '못 보냈어요';
+  if (lastNotifyError) $('ntfy-topic').textContent = `${CONFIG.notify.topic} · ${lastNotifyError}`;
+  setTimeout(() => { b.textContent = '시험 알림'; }, 3000);
 });
 
 // ===== 닷지♡ 지금 뭐 해요 =====
