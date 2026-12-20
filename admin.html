@@ -8,6 +8,9 @@
   <meta name="theme-color" content="#d9d2ff">
   <link rel="stylesheet" href="css/style.css">
   <style>
+    .notify-box { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; padding: 8px 10px; font-size: 12px; font-weight: 700; color: var(--blue-d); }
+    .notify-box small { display: block; font-weight: 400; font-size: 10px; color: var(--ink-soft); overflow-wrap: anywhere; }
+    .notify-box b { font-weight: 700; color: var(--ink); user-select: all; -webkit-user-select: all; }
     .adm-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 10px; }
     .adm-tabs button { position: relative; padding: 7px 2px; border: var(--px) solid var(--ink); border-radius: 10px 10px 4px 4px; background: #fff; color: var(--ink); font: 700 11px var(--font); }
     .adm-tabs button[aria-selected="true"] { color: #fff; background: var(--gloss), linear-gradient(#5aa2ff, var(--blue)); text-shadow: 1px 1px 0 rgba(10, 30, 80, 0.4); }
@@ -94,7 +97,13 @@
             <button type="button" role="tab" data-tab="mail">우체통</button>
             <button type="button" role="tab" data-tab="card">방명록</button>
           </nav>
-          <div class="adm-pane" data-pane="notes"><div id="list"></div></div>
+          <div class="adm-pane" data-pane="notes">
+            <div class="panel notify-box">
+              <span>새 쪽지 알림 <small>ntfy 앱 채널: <b id="ntfy-topic"></b></small></span>
+              <button class="pbtn small" type="button" id="ntfy-test">시험 알림</button>
+            </div>
+            <div id="list"></div>
+          </div>
           <div class="adm-pane" data-pane="status" hidden>
           <form class="panel status-box" id="status-form" autocomplete="off">
             <p class="status-title">닷지♡ 지금 뭐 해요</p>

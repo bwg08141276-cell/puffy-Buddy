@@ -7,6 +7,8 @@ export const CONFIG = {
   ownerPhoto: 'images/dodge.png', // 닷지♡ 프로필 사진 (정사각형)
   mood: '설렘',        // 오늘의 기분 (설렘, 행복, 졸림, 바쁨, 우울, 신남 중 하나)
   maxLength: 1000,     // 쪽지 최대 글자 수
+  // 새 쪽지 알림: 폰의 ntfy 앱에서 이 채널(topic)을 구독하면 쪽지가 올 때마다 알림이 와요. 비우면 꺼져요
+  notify: { server: 'https://ntfy.sh', topic: 'puffy-dodge-6b7fc6c5e42f', click: 'https://bwg08141276-cell.github.io/puffy-Buddy/admin.html' },
   maxPhotos: 2,        // 쪽지 하나에 붙일 수 있는 사진 수
   photoBytes: 300000,  // 사진 한 장 최대 크기(글자 수 기준, 약 220KB)
   nickMax: 12,         // 보내는 이 이름 최대 글자 수
