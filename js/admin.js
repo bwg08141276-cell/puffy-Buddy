@@ -42,15 +42,30 @@ onAuthStateChanged(auth, (user) => {
   watchMailAdmin();
   watchCardsAdmin();
   const q = query(collection(db, 'notes'), orderBy('createdAt', 'desc'));
-  stop = onSnapshot(q, async (snap) => {
+  // 10초가 지나도 안 오면 안내 (사파리에서 연결이 멈출 때)
+  const slow = setTimeout(() => {
+    if (!notes.length) $('stats').textContent = '연결이 느려요. 화면을 아래로 당겨 새로고침해 주세요.';
+  }, 10000);
+  let gotPublished = false;
+  stop = onSnapshot(q, (snap) => {
+    clearTimeout(slow);
     notes = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-    await loadPublished();
-    render();
+    safeRender();
+    // 공개 상태는 따로 불러와서 다시 그려요 (기다리느라 쪽지가 안 보이는 일 없게)
+    if (!gotPublished) { gotPublished = true; loadPublished().then(safeRender); }
   }, (err) => {
+    clearTimeout(slow);
     console.error(err);
     $('stats').textContent = '쪽지를 불러오지 못했어요. 관리자 계정이 맞는지, 보안 규칙을 게시했는지 확인해 주세요.';
   });
 });
+
+function safeRender() {
+  try { render(); } catch (err) {
+    console.error(err);
+    $('stats').textContent = `쪽지를 그리다 문제가 생겼어요: ${err.message}`;
+  }
+}
 
 async function loadPublished() {
   try {
