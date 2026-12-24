@@ -228,7 +228,6 @@ function outRow(item, state = 'ok') {
   const meta = el('span', 'meta');
   const st = el('span', 'state');
   meta.append(st, el('span', '', fmtTime(new Date(item.at))));
-  if (item.code) meta.append(el('span', 'code', `번호표 ${item.code}`));
   const bub = el('div', 'bub');
   if (item.photos && item.photos.length) {
     const ph = el('span', `bub-photos n${item.photos.length}`);
@@ -562,10 +561,8 @@ $('composer').addEventListener('submit', async (e) => {
   }
 
   bubble.setState('ok');
-  if (item.code) bubble.row.querySelector('.meta').append(el('span', 'code', `번호표 ${item.code}`));
   sfx.done();
   soapBubbles();
-  if (item.code) codeCard(item.code);
   const today = new Date().toDateString();
   store.dayCount = store.day === today ? store.dayCount + 1 : 1;
   store.day = today;
@@ -825,6 +822,7 @@ $('qna-more').addEventListener('click', () => { qView.shown += PAGE; sfx.tap(); 
 // 번호표로 내 답장 찾기
 function renderMyCodes() {
   const box = $('my-codes');
+  if (!box) return; // 12/24부터 번호표 칩은 숨겨요
   box.textContent = '';
   const codes = myCodes();
   if (!codes.length) return;
@@ -842,13 +840,12 @@ function findCode() {
   m.textContent = '';
   if (Date.now() < qnaOpenTime) { m.textContent = `답장 노트는 ${CONFIG.qnaOpenLabel}에 열려요. 그때 다시 찾아 주세요!`; sfx.tap(); return; }
   if (!qnaLoaded) { m.textContent = '답장을 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요.'; return; }
-  const code = raw.toUpperCase().replace(/[^0-9A-Z]/g, '');
-  const isCode = /^[0-9A-Z]{6}$/.test(raw.toUpperCase()) && allQna.some((x) => String(x.id).toUpperCase().startsWith(code));
-  qView = { tag: '전체', query: isCode ? '' : raw, code: isCode ? code : '', shown: PAGE };
+  // 12/24 공개 후엔 번호표 없이 단어로만 찾아요
+  qView = { tag: '전체', query: raw, code: '', shown: PAGE };
   renderQna();
   const n = qnaFiltered().length;
   if (raw) {
-    m.textContent = isCode ? `번호표 ${code}의 답장이에요 ♡` : `"${raw}" 찾은 답장 ${n}개`;
+    m.textContent = `"${raw}" 찾은 답장 ${n}개`;
     const all = el('button', 'mini-btn', '전체 보기');
     all.type = 'button';
     all.addEventListener('click', () => { $('find-msg').textContent = ''; $('find-code').value = ''; qView = { tag: '전체', query: '', code: '', shown: PAGE }; renderQna(); });
@@ -877,7 +874,7 @@ function showLocked() {
     card.append(
       el('p', 'lock-title', `답장 노트는 ${CONFIG.qnaOpenLabel}부터 열람 가능해요`),
       el('p', 'lock-sub', '그때까지 쪽지 많이 보내 주세요 ♡'),
-      el('p', 'lock-sub', '쪽지를 보내면 번호표를 받아요. 열리는 날 위에서 번호표로 내 답장만 바로 찾을 수 있어요.'),
+      el('p', 'lock-sub', '열리는 날 여기서 닷지♡의 답장을 모두 볼 수 있어요. 단어로 검색도 돼요.'),
       el('p', 'lock-clock'),
     );
     box.append(card);
