@@ -112,7 +112,7 @@ function render() {
         <p class="pub-state">${published.has(n.id) ? '<b class="on">● 답장 노트에 공개 중</b>' : '○ 아직 비공개'}</p>
         <label class="pub-label">공개용 질문 <small>다른 사람에게 보여 줄 부분만 남기고 지워도 돼요. 원문은 여기 쪽지에만 남아요.</small></label>
         <textarea class="answer pubq" data-pubq maxlength="1200">${esc(qDrafts[n.id] ?? published.get(n.id)?.q ?? n.text)}</textarea>
-        <div class="tag-picks">${CONFIG.qnaTags.map((t) => `<label><input type="checkbox" data-tag value="${esc(t)}" ${(tagDrafts[n.id] ?? published.get(n.id)?.tags ?? []).includes(t) ? 'checked' : ''}> #${esc(t)}</label>`).join('')}</div>
+        <div class="tag-picks"${CONFIG.qnaTags.length ? '' : ' hidden'}>${CONFIG.qnaTags.map((t) => `<label><input type="checkbox" data-tag value="${esc(t)}" ${(tagDrafts[n.id] ?? published.get(n.id)?.tags ?? []).includes(t) ? 'checked' : ''}> #${esc(t)}</label>`).join('')}</div>
         <label class="pub-label">답장</label>
         <textarea class="answer" data-answer placeholder="답장을 적어 주세요" maxlength="1000">${esc(drafts[n.id] ?? published.get(n.id)?.a ?? '')}</textarea>
         <div class="foot-btns">

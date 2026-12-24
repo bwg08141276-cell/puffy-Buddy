@@ -199,7 +199,14 @@
             </div>
             <p class="find-msg" id="find-msg"></p>
           </form>
-          <div class="qtags" id="qtags"></div>
+          <div class="qna-bar">
+            <span class="qna-total" id="qna-total"></span>
+            <button class="sort-btn" type="button" id="sort-btn" aria-expanded="false" aria-haspopup="menu"><span id="sort-label">최신순</span> ▾</button>
+            <div class="sort-menu" id="sort-menu" role="menu" hidden>
+              <button type="button" role="menuitemradio" data-sort="new">최신순</button>
+              <button type="button" role="menuitemradio" data-sort="old">오래된 순</button>
+            </div>
+          </div>
           <div class="pages" id="qna-list"><p class="qna-empty">불러오는 중…</p></div>
           <button class="more-btn" type="button" id="qna-more" hidden></button>
           <p class="end" id="qna-end" hidden>― 여기까지 읽었어요 ―</p>

@@ -695,7 +695,7 @@ button { cursor: pointer; }
 .pc-q::before { content: ''; position: absolute; left: 18px; top: 0; bottom: 0; width: 1px; background: #ffb3c6; }
 .pc-ap { flex: 1; min-width: 0; }
 .pc-ap .lbl { color: var(--blue-d); font-weight: 700; margin-right: 4px; }
-.clamp { white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.clamp { white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
 .clamp.open { display: block; -webkit-line-clamp: unset; }
 .pc-a .clamp { font-size: 14px; line-height: 24px; }
 .unfold { display: block; margin: 2px 0 0 auto; padding: 0 6px; border: 0; background: none; font-size: 11px; color: var(--blue-d); }
@@ -893,3 +893,35 @@ button.hompy-pic::after { content: '↻ 소개'; position: absolute; right: -4px
 .name-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .name-row .badge { font-size: 10px; padding: 0 7px; }
 .name-row .badge[hidden] { display: none; }
+
+/* 답장 노트: 전체 개수 + 정렬 */
+.qna-bar { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 12px; }
+.qna-total { font-size: 12px; font-weight: 700; color: var(--blue-d); }
+.sort-btn { flex: none; padding: 5px 12px; border: var(--px) solid var(--ink); border-radius: 99px; background: var(--gloss), linear-gradient(#ff9cc0, #f2588f); color: #fff; font: 700 12px var(--font); text-shadow: 1px 1px 0 rgba(120, 20, 60, 0.35); box-shadow: 0 2px 0 var(--ink); }
+.sort-btn:active { translate: 0 2px; box-shadow: none; }
+.sort-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; display: flex; flex-direction: column; min-width: 130px; padding: 6px; border: var(--px) solid var(--ink); border-radius: 10px; background: #fff; box-shadow: 3px 3px 0 rgba(27, 42, 92, 0.2); animation: pop 0.25s cubic-bezier(0.2, 1.6, 0.4, 1); }
+.sort-menu[hidden] { display: none; }
+.sort-menu button { display: flex; align-items: center; gap: 6px; padding: 7px 8px; border: 0; border-radius: 6px; background: none; color: var(--ink); font: 13px var(--font); text-align: left; }
+.sort-menu button::before { content: ''; width: 12px; height: 12px; flex: none; border: 2px solid var(--ink); border-radius: 50%; }
+.sort-menu button[aria-checked='true'] { background: var(--sky); font-weight: 700; }
+.sort-menu button[aria-checked='true']::before { background: radial-gradient(circle, var(--blue) 0 3px, #fff 3.5px); }
+
+/* 답장 노트 빠른 스크롤 손잡이 */
+.fs-rail { position: fixed; z-index: 30; width: 26px; pointer-events: none; }
+.fs-rail[hidden] { display: none; }
+.fs-track { position: absolute; left: 11px; top: 0; bottom: 0; width: 4px; border-radius: 4px; background: rgba(47, 111, 214, 0.18); pointer-events: auto; opacity: 0.5; transition: opacity 0.3s; }
+.fs-track::before { content: ''; position: absolute; inset: 0 -10px; }
+.fs-thumb { position: absolute; left: 5px; top: 0; width: 16px; height: 34px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 2px solid var(--ink); border-radius: 8px; background: var(--gloss), linear-gradient(#ff9cc0, #f2588f); box-shadow: 1px 2px 0 rgba(27, 42, 92, 0.3); pointer-events: auto; touch-action: none; opacity: 0.55; transition: opacity 0.3s, scale 0.15s; }
+.fs-thumb i { display: block; width: 6px; height: 1.5px; border-radius: 2px; background: #fff; }
+.fs-rail.awake .fs-thumb, .fs-rail.awake .fs-track { opacity: 1; }
+.fs-rail.drag .fs-thumb { scale: 1.12; }
+/* 보이는 건 작아도 손가락 닿는 자리는 넓게 */
+.fs-thumb::after { content: ''; position: absolute; inset: -10px -12px; }
+.fs-tip { position: absolute; right: 30px; top: 0; padding: 3px 9px; white-space: nowrap; border: var(--px) solid var(--ink); border-radius: 99px; background: #fff; color: var(--blue-d); font: 700 12px var(--font); box-shadow: 2px 2px 0 rgba(27, 42, 92, 0.2); }
+.fs-tip[hidden] { display: none; }
+
+/* ===== 답장 노트: 번호 · 보낸 사람 · 날짜를 맨 위 한 줄로 (12/25) ===== */
+.pc-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 5px 10px; font-size: 10px; color: var(--ink-soft); background: var(--sky-l); border-bottom: 1px solid var(--sky); border-radius: 6px 6px 0 0; }
+.pc-who { display: flex; align-items: center; gap: 5px; min-width: 0; white-space: nowrap; overflow: hidden; }
+.pc-top .pc-no { flex: none; }
+.pc-top .pc-cut { margin-left: 0; }

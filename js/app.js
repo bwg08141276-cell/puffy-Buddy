@@ -1,5 +1,6 @@
 // ===== Puffy Buddy: 친구 목록, 대화창, 쪽지 보내기 =====
 import { shrinkPhoto, openViewer } from './photo.js';
+import { initFastScroll } from './fastscroll.js';
 import { CONFIG, EMOTES, GREETING, AUTO_CHAT } from './config.js';
 import { pix, cloudFace } from './pixels.js';
 import { bgm } from './bgm.js';
@@ -733,6 +734,8 @@ let qnaLoaded = false;
 let allQna = [];
 const PAGE = 10;
 let qView = { tag: '전체', query: '', code: '', shown: PAGE };
+// 정렬: 최신순(new) / 오래된 순(old), 이 기기에 기억해요
+let qSort = localStorage.getItem('puffy-buddy:qna-sort') === 'old' ? 'old' : 'new';
 const dt = (d) => { const t = d?.toDate ? d.toDate() : d ? new Date(d) : null; if (!t) return ''; const p = (n) => String(n).padStart(2, '0'); return `${t.getFullYear()}.${p(t.getMonth() + 1)}.${p(t.getDate())} ${p(t.getHours())}:${p(t.getMinutes())}`; };
 function qnaFiltered() {
   let list = allQna;
@@ -742,18 +745,13 @@ function qnaFiltered() {
     const w = qView.query.toLowerCase();
     list = list.filter((x) => [x.q, x.a, x.from].some((t) => String(t || '').toLowerCase().includes(w)));
   }
-  return list;
+  return qSort === 'old' ? [...list].reverse() : list;
 }
+// 해시태그 줄 대신: 전체 개수 + 정렬 버튼
 function renderTags() {
-  const box = $('qtags');
-  box.textContent = '';
-  ['전체', ...CONFIG.qnaTags].forEach((t) => {
-    const n = t === '전체' ? allQna.length : allQna.filter((x) => (x.tags || []).includes(t)).length;
-    const b = el('button', `qtag${qView.tag === t ? ' on' : ''}`, t === '전체' ? `전체 ${n}` : `#${t} ${n}`);
-    b.type = 'button';
-    b.addEventListener('click', () => { qView.tag = t; qView.shown = PAGE; sfx.tap(); renderQna(); });
-    box.append(b);
-  });
+  const n = qnaFiltered().length;
+  const searching = qView.query || qView.code;
+  $('qna-total').textContent = searching ? `찾은 답장 ${n}개 / 전체 ${allQna.length}개` : `전체 ${allQna.length}개`;
 }
 function clampText(cls, text, label) {
   const wrap = el('div', `clamp ${cls}`);
@@ -763,7 +761,7 @@ function clampText(cls, text, label) {
 function renderQna() {
   const box = $('qna-list');
   box.textContent = '';
-  $('qna-count').textContent = `전체 ${allQna.length}개`;
+  $('qna-count').textContent = '';
   renderTags();
   const list = qnaFiltered();
   const searching = qView.query || qView.code;
@@ -775,26 +773,22 @@ function renderQna() {
     const i = allQna.indexOf(x);
     const card = el('article', 'page-card');
     card.append(el('span', 'pc-tape'));
-    const head = el('header', 'pc-head');
-    const left = el('span', 'pc-left');
-    left.append(el('b', '', 'Q&A'));
-    (x.tags || []).forEach((t) => left.append(el('span', 'pc-tag', `#${t}`)));
-    head.append(left, el('span', 'pc-no', `No.${allQna.length - i}`));
+    // 위 한 줄: 번호 · 보낸 사람 · 날짜 (작게)
+    const top = el('div', 'pc-top');
+    const who = el('span', 'pc-who');
+    who.append(el('span', 'pc-no', `No.${allQna.length - i}`), el('span', '', `from. ${x.from || '익명'}`));
+    if (x.edited) who.append(el('span', 'pc-cut', '✂ 일부만 공개'));
+    top.append(who, el('time', 'pc-date', dt(x.askedAt)));
     const q = el('div', 'pc-q');
     q.append(clampText('q', x.q, 'Q.'));
-    const from = el('div', 'pc-meta');
-    const who = el('span', '', `from. ${x.from || '익명'}`);
-    if (x.edited) who.append(el('span', 'pc-cut', '✂ 일부만 공개'));
-    from.append(who, el('time', 'pc-date', dt(x.askedAt)));
-    q.append(from);
     const a = el('div', 'pc-a');
     a.innerHTML = `<span class="av">${ownerImg()}</span>`;
     const ap = el('div', 'pc-ap');
     const sign = el('div', 'pc-meta');
-    sign.append(el('span', '', `${CONFIG.owner}의 답장`), el('time', 'pc-date', dt(x.publishedAt)));
+    sign.append(el('span', ''), el('time', 'pc-date', dt(x.publishedAt)));
     ap.append(clampText('a', x.a, 'A.'), sign);
     a.append(ap);
-    card.append(head, q, a);
+    card.append(top, q, a);
     box.append(card);
   });
   // 4줄 넘는 글은 접어 두고 "펼치기"
@@ -817,6 +811,31 @@ function measureClamps() {
   });
 }
 $('diary-back').addEventListener('click', () => document.querySelector('.tab[data-tab=friends]').click());
+// ⋯ 눌러서 정렬 고르기
+function drawSort() {
+  document.querySelectorAll('#sort-menu [data-sort]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.sort === qSort)));
+  $('sort-label').textContent = qSort === 'old' ? '오래된 순' : '최신순';
+}
+function closeSort() { $('sort-menu').hidden = true; $('sort-btn').setAttribute('aria-expanded', 'false'); }
+$('sort-btn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const open = $('sort-menu').hidden;
+  $('sort-menu').hidden = !open;
+  $('sort-btn').setAttribute('aria-expanded', String(open));
+  sfx.tap();
+});
+document.querySelectorAll('#sort-menu [data-sort]').forEach((b) => b.addEventListener('click', () => {
+  qSort = b.dataset.sort;
+  localStorage.setItem('puffy-buddy:qna-sort', qSort);
+  qView.shown = PAGE;
+  drawSort();
+  closeSort();
+  sfx.done();
+  renderQna();
+  $('tab-qna').scrollTop = 0;
+}));
+document.addEventListener('click', (e) => { if (!$('sort-menu').hidden && !e.target.closest('#sort-menu')) closeSort(); });
+drawSort();
 $('qna-more').addEventListener('click', () => { qView.shown += PAGE; sfx.tap(); renderQna(); });
 
 // 번호표로 내 답장 찾기
@@ -892,6 +911,7 @@ function loadDiary() {
     .catch((err) => { console.warn(err); $('qna-list').innerHTML = '<p class="qna-empty">답장을 불러오지 못했어요.</p>'; });
 }
 loadDiary();
+initFastScroll($('tab-qna'), { sfx });
 document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => {
   const k = t.dataset.tab;
   document.querySelectorAll('.tab').forEach((b) => { b.classList.toggle('on', b === t); b.setAttribute('aria-selected', String(b === t)); });
