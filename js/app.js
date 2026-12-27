@@ -1,6 +1,5 @@
 // ===== Puffy Buddy: 친구 목록, 대화창, 쪽지 보내기 =====
 import { shrinkPhoto, openViewer } from './photo.js';
-import { initFastScroll } from './fastscroll.js';
 import { CONFIG, EMOTES, GREETING, AUTO_CHAT } from './config.js';
 import { pix, cloudFace } from './pixels.js';
 import { bgm } from './bgm.js';
@@ -991,7 +990,6 @@ function loadDiary() {
     .catch((err) => { console.warn(err); $('qna-list').innerHTML = '<p class="qna-empty">답장을 불러오지 못했어요.</p>'; });
 }
 loadDiary();
-initFastScroll($('tab-qna'), { sfx });
 document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => {
   const k = t.dataset.tab;
   document.querySelectorAll('.tab').forEach((b) => { b.classList.toggle('on', b === t); b.setAttribute('aria-selected', String(b === t)); });
