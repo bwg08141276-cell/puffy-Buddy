@@ -7,7 +7,7 @@ import { bgm } from './bgm.js';
 import { todayFortune, drawFortune, todayKey } from './fortune.js';
 import { loadAv, attendToday, avatarOf } from './avatar-store.js';
 import { initExtras } from './extras.js';
-import { initStory, storyChatItems, markDmsSeen } from './story.js';
+import { initStory, storyChatItems, markDmsSeen } from './story.js?v=1227c';
 import { countVisit, loadFootprints, addFootprint, loadQna, loadScores, watchStatus } from './live.js';
 
 const $ = (id) => document.getElementById(id);
