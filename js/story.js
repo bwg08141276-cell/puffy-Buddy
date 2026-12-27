@@ -223,12 +223,20 @@ export function initStory(o) {
   $('sv-reply').addEventListener('blur', () => { if (!$('sv-reply').value.trim()) { showSendBtn(false); resume(); } });
   $('sv-form').addEventListener('submit', sendReply);
 
-  // 스토리 목록 (24시간 안 지난 것만)
-  onSnapshot(query(collection(db, 'stories'), where('expiresAt', '>', new Date())), (snap) => {
-    stories = snap.docs.map((d) => { const v = d.data(); return { id: d.id, ...v, createdAt: ms(v.createdAt), expiresAt: ms(v.expiresAt) }; })
-      .sort((a, b) => a.createdAt - b.createdAt);
-    drawRing();
-  }, (err) => { console.warn('스토리를 불러오지 못했어요', err); });
+  // 스토리 목록 (24시간 안 지난 것만). 보안 규칙이 지난 스토리는 관리자만 읽게 막아서,
+  // 폰 시계가 조금 늦어도 되게 몇 분 여유를 두고 물어봐요. 거절되면 여유를 늘려 다시 물어봐요.
+  const watchStories = (i = 0) => {
+    const margin = [2, 15, 60][i] * 60000;
+    onSnapshot(query(collection(db, 'stories'), where('expiresAt', '>', new Date(Date.now() + margin))), (snap) => {
+      stories = snap.docs.map((d) => { const v = d.data(); return { id: d.id, ...v, createdAt: ms(v.createdAt), expiresAt: ms(v.expiresAt) }; })
+        .sort((a, b) => a.createdAt - b.createdAt);
+      drawRing();
+    }, (err) => {
+      console.warn('스토리를 불러오지 못했어요', err);
+      if (err?.code === 'permission-denied' && i < 2) watchStories(i + 1);
+    });
+  };
+  watchStories();
   setInterval(drawRing, 60000); // 24시간이 지나면 저절로 사라지게
 
   // 내 번호로 온 닷지♡의 답 (대화창)

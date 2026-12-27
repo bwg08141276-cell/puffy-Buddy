@@ -162,9 +162,9 @@ service cloud.firestore {
     }
 
     // 예전 쿠키 질문함 편지: 새로 받지 않고, 관리자만 보거나 지울 수 있어요
-    // 스토리: 관리자만 올리고 지워요. 방문자 화면에는 24시간 안 지난 것만 보여요
+    // 스토리: 관리자만 올리고 지워요. 방문자는 24시간 안 지난 것만 읽을 수 있어요(지난 건 관리자만)
     match /stories/{id} {
-      allow read: if true;
+      allow read: if isAdmin() || resource.data.expiresAt > request.time;
       allow create: if isAdmin()
         && request.resource.data.keys().hasOnly(["text", "bg", "photo", "createdAt", "expiresAt"])
         && request.resource.data.text is string && request.resource.data.text.size() <= 100
