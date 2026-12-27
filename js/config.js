@@ -1,5 +1,7 @@
 // ===== 여기만 고치면 화면 글자가 바뀌어요 =====
 export const CONFIG = {
+  // 첫 화면에 보일 것 (false면 숨겨요, 데이터와 기능 코드는 그대로 남아 있어요)
+  features: { story: true, bgm: true, luck: true, mail: false, notice: false, me: false },
   appName: 'Puffy Buddy',
   owner: '닷지♡',                         // 쪽지 받는 사람
   ownerMood: '무엇이든 물어보세요 ∩^ω^∩', // 이름 아래 한 줄 + 대화창 첫 인사
@@ -45,11 +47,8 @@ export const PROFILE = {
 
 // 대화창을 열면 닷지♡가 차례로 보내는 인사 (한 줄 = 말풍선 하나)
 export const GREETING = [
-  '오',
-  '안녕하세요! (≧▽≦)',
-  '찾아와줘서 고마워요.. (̨̡ ⸝⸝.ˬ.⸝⸝ )̧̢',
   '궁금한 거나',
-  '하고 싶은 말들 있으시다면',
+  '하고 싶은 말들',
   '편하게 보내주세요 !',
 ];
 

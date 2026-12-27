@@ -18,8 +18,15 @@ service cloud.firestore {
             && okPhoto(d.photos[0]) && (d.photos.size() == 1 || okPhoto(d.photos[1])));
     }
     function hasPhotos(d) { return d.keys().hasAny(["photos"]); }
+    // 스토리 답장: 자기 익명 번호(uid)만 붙일 수 있어요
+    function okStoryNote(d) {
+      return (!d.keys().hasAny(["uid"]) || (request.auth != null && d.uid == request.auth.uid))
+        && (!d.keys().hasAny(["storyId"]) || (d.storyId is string && d.storyId.size() <= 40))
+        && (!d.keys().hasAny(["storyText"]) || (d.storyText is string && d.storyText.size() <= 40));
+    }
     function validNote(d) {
-      return d.keys().hasOnly(["text", "nickname", "createdAt", "read", "photos"])
+      return d.keys().hasOnly(["text", "nickname", "createdAt", "read", "photos", "uid", "storyId", "storyText"])
+        && okStoryNote(d)
         && d.keys().hasAll(["text", "nickname", "createdAt", "read"])
         && d.text is string && d.text.size() <= 1200
         && (d.text.size() >= 2 || hasPhotos(d))
@@ -155,6 +162,42 @@ service cloud.firestore {
     }
 
     // 예전 쿠키 질문함 편지: 새로 받지 않고, 관리자만 보거나 지울 수 있어요
+    // 스토리: 관리자만 올리고 지워요. 방문자 화면에는 24시간 안 지난 것만 보여요
+    match /stories/{id} {
+      allow read: if true;
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(["text", "bg", "photo", "createdAt", "expiresAt"])
+        && request.resource.data.text is string && request.resource.data.text.size() <= 100
+        && request.resource.data.bg is string && request.resource.data.bg.size() <= 10
+        && (!request.resource.data.keys().hasAny(["photo"]) || okPhoto(request.resource.data.photo))
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.expiresAt is timestamp;
+      allow delete: if isAdmin();
+    }
+
+    // 스토리 하트: 문서 이름이 "스토리id_내uid"라서 한 사람에 하트 하나
+    match /storyHearts/{id} {
+      allow read: if isAdmin();
+      allow create: if request.auth != null
+        && id == request.resource.data.storyId + "_" + request.auth.uid
+        && request.resource.data.keys().hasOnly(["storyId", "uid", "createdAt"])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.storyId is string && request.resource.data.storyId.size() <= 40
+        && request.resource.data.createdAt == request.time;
+      allow delete: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
+    }
+
+    // 스토리 답장에 닷지♡가 보낸 답: 그 사람(같은 uid)과 관리자만 읽어요
+    match /dms/{id} {
+      allow read: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(["uid", "text", "noteId", "storyId", "storyText", "createdAt"])
+        && request.resource.data.uid is string
+        && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 1000
+        && request.resource.data.createdAt == request.time;
+      allow delete: if isAdmin();
+    }
+
     match /letters/{letterId} {
       allow read, delete: if isAdmin();
     }

@@ -7,6 +7,7 @@ import { bgm } from './bgm.js';
 import { todayFortune, drawFortune, todayKey } from './fortune.js';
 import { loadAv, attendToday, avatarOf } from './avatar-store.js';
 import { initExtras } from './extras.js';
+import { initStory, storyChatItems, markDmsSeen } from './story.js';
 import { countVisit, loadFootprints, addFootprint, loadQna, loadScores, watchStatus } from './live.js';
 
 const $ = (id) => document.getElementById(id);
@@ -127,6 +128,7 @@ nick.maxLength = CONFIG.nickMax;
 // 대화명: 적고 '확인'을 눌러야 저장돼요. 비워 두고 확인하면 '익명'
 const myName = () => store.nick || '익명';
 function showNick(editing) {
+  drawSign();
   $('nick-form').hidden = !editing;
   $('nick-show').hidden = editing;
   $('nick-name').textContent = `${myName()} 님`;
@@ -147,7 +149,46 @@ $('nick-edit').addEventListener('click', () => {
   showNick(true);
   nick.focus();
 });
+// 언덕 위 나무 팻말: 누르면 작은 창에서 대화명 바꾸기
+function drawSign() {
+  const el = $('ns-name');
+  if (!el) return;
+  const n = myName();
+  el.textContent = n;
+  el.className = n.length > 8 ? 'xs' : n.length > 5 ? 's' : '';
+  $('name-sign').classList.toggle('anon', !store.nick);
+}
+$('name-sign').addEventListener('click', () => {
+  sfx.tap();
+  $('np-input').maxLength = CONFIG.nickMax;
+  $('np-input').value = store.nick;
+  $('name-pop').hidden = false;
+  setTimeout(() => $('np-input').focus(), 50);
+});
+const closePop = () => { $('np-input').blur(); $('name-pop').hidden = true; };
+$('np-no').addEventListener('click', () => { sfx.tap(); closePop(); });
+$('name-pop').addEventListener('click', (e) => { if (e.target === $('name-pop')) closePop(); });
+$('np-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  store.nick = $('np-input').value.trim().slice(0, CONFIG.nickMax);
+  save();
+  closePop();
+  showNick(!store.nick);
+  syncNames();
+  $('name-sign').classList.remove('pop'); void $('name-sign').offsetWidth; $('name-sign').classList.add('pop');
+  sfx.done();
+});
 showNick(!store.nick);
+// 쪽지·엽서·발자국 칸 옆의 이름: 어디서 바꿔도 같이 바뀌어요 (비우면 익명)
+const nameIns = [...document.querySelectorAll('[data-name]')];
+function syncNames(from) { nameIns.forEach((i) => { if (i !== from) i.value = store.nick; i.maxLength = CONFIG.nickMax; }); }
+nameIns.forEach((i) => i.addEventListener('input', () => {
+  store.nick = i.value.trim().slice(0, CONFIG.nickMax);
+  save();
+  syncNames(i);
+  showNick(!store.nick);
+}));
+syncNames();
 
 function greeting() {
   const h = new Date().getHours();
@@ -373,14 +414,28 @@ async function renderLog() {
   const items = [
     ...store.sent.map((s) => ({ at: s.at, out: s })),
     ...store.bot.map((b) => ({ at: b.at, lines: b.lines })),
+    ...storyChatItems().map((x) => ({ at: x.at, story: x })),
   ].sort((a, b) => a.at - b.at);
   items.forEach((it) => {
     dayCheck(it.at);
-    if (it.out) outRow(it.out);
+    if (it.story) storyRow(it.story);
+    else if (it.out) outRow(it.out);
     else it.lines.forEach((t, i) => inRow(t, i === 0));
   });
   requestAnimationFrame(scrollEnd);
+  markDmsSeen();
   await autoOnOpen(token);
+}
+// 스토리 답장(내 말풍선)과 닷지♡의 답: 어떤 스토리인지 작게 붙여요
+function storyRow(x) {
+  const quote = el('span', 'story-quote', x.quote);
+  if (x.kind === 'out') {
+    const { row } = outRow({ at: x.at, text: x.text });
+    row.querySelector('.bub').prepend(quote);
+  } else {
+    const { bub } = inRow(x.text, true);
+    if (x.quote) bub.prepend(quote);
+  }
 }
 
 // ===== 번호표: 쪽지마다 받는 6자리 (쪽지 id 앞 6자리) =====
@@ -596,6 +651,31 @@ $('hompy-chat').addEventListener('click', () => { sfx.open(); showChat(); });
 
 // 우체통, 소개 카드, 방명록 엽서
 initExtras({ sfx, myName, ownerImg });
+$('hero-name').textContent = CONFIG.owner;
+
+// 첫 화면에 보일 것 고르기 (config.js 의 features)
+const FEAT = Object.assign({ story: true, bgm: true, luck: true, mail: true, notice: true, me: true }, CONFIG.features || {});
+for (const [k, on] of Object.entries(FEAT)) $('page-list').classList.toggle(`no-${k}`, !on);
+$('story-ring').hidden = false;
+
+// 닷지♡ 스토리 (하트, 답장 → 대화창)
+if (FEAT.story) initStory({
+  sfx, ownerImg, owner: CONFIG.owner,
+  nick: () => store.nick,
+  openChat: () => showChat(),
+  refreshChat: () => { if (!$('page-chat').hidden) renderLog(); },
+});
+else $('story-ring').addEventListener('click', () => { sfx.tap(); $('hompy-pic').click(); });
+
+// 작은 메뉴 네 칸
+document.querySelectorAll('.menu4 [data-go]').forEach((b) => b.addEventListener('click', () => {
+  sfx.tap();
+  const go = b.dataset.go;
+  if (go === 'qna') { document.querySelector('.tab[data-tab=qna]').click(); return; }
+  const target = $({ board: 'board-sec', luck: 'luck-sec', foot: 'foot-sec' }[go]);
+  target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  target.classList.remove('flash'); void target.offsetWidth; target.classList.add('flash');
+}));
 
 // 닷지♡ 지금 뭐 해요 (관리자가 바꾸면 바로 반영)
 let nowStatus = null;
@@ -977,6 +1057,7 @@ $('login-form').addEventListener('submit', (e) => {
   store.autoLogin = $('auto-login').checked;
   save();
   showNick(!store.nick);
+  syncNames();
   $('login-nick').blur();
   connect();
 });

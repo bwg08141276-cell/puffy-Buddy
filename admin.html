@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#d9d2ff">
   <link rel="stylesheet" href="css/style.css">
   <style>
-    .adm-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 10px; }
+    .adm-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-bottom: 10px; }
     .adm-tabs button { position: relative; padding: 7px 2px; border: var(--px) solid var(--ink); border-radius: 10px 10px 4px 4px; background: #fff; color: var(--ink); font: 700 11px var(--font); }
     .adm-tabs button[aria-selected="true"] { color: #fff; background: var(--gloss), linear-gradient(#5aa2ff, var(--blue)); text-shadow: 1px 1px 0 rgba(10, 30, 80, 0.4); }
     .adm-tabs i { position: absolute; right: 4px; top: 3px; width: 7px; height: 7px; border-radius: 50%; background: #ff5f8a; }
@@ -60,6 +60,22 @@
     .adm-list li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
     .adm-list li small { display: block; font-size: 10px; color: var(--ink-soft); }
     .adm-list .dot { flex: none; width: 12px; height: 12px; border: 1px solid var(--ink); border-radius: 50%; }
+    .st-text { min-height: 70px !important; }
+    .st-photo-row { display: flex; align-items: center; gap: 8px; }
+    .st-thumb { width: 42px; height: 56px; border-radius: 8px; background: center / cover no-repeat; box-shadow: 0 0 0 1px var(--line, #ddd); }
+    .st-thumb[hidden] { display: none; }
+    .st-list li { align-items: flex-start; }
+    .adm-list li .st-mini, .adm-list li .st-meta span, .adm-list li .st-meta b { flex: none; }
+    .st-mini { flex: none; width: 46px; height: 64px; border-radius: 10px; display: grid; place-items: center; padding: 3px; overflow: hidden; color: #fff; font-size: 8px; line-height: 1.2; text-align: center; background-size: cover; background-position: center; }
+    .st-meta { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 3px; font-size: 11px; color: var(--ink-soft); }
+    .st-meta b { color: #ff4f87; }
+    .bgpick { width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.12); }
+    .bgpick[aria-checked="true"] { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--blue); }
+    .story-tag { display: inline-block; margin: 4px 0 0; padding: 2px 8px; border-radius: 6px; background: #ffeef4; color: #e0548a; font-size: 11px; font-weight: 700; }
+    .dm-box { display: flex; flex-direction: column; gap: 6px; }
+    .dm-sent { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+    .dm-sent li { align-self: flex-start; max-width: 90%; padding: 6px 10px; border-radius: 12px 12px 12px 4px; background: var(--sky-l, #eef3ff); font-size: 13px; white-space: pre-wrap; }
+    .dm-sent small { display: block; font-size: 10px; color: var(--ink-soft); }
   </style>
 </head>
 <body>
@@ -91,11 +107,37 @@
           <nav class="adm-tabs" role="tablist">
             <button type="button" role="tab" data-tab="status">지금 뭐 해요</button>
             <button type="button" role="tab" data-tab="notes">쪽지함<i id="tab-new" hidden></i></button>
+            <button type="button" role="tab" data-tab="story">스토리</button>
             <button type="button" role="tab" data-tab="mail">우체통</button>
             <button type="button" role="tab" data-tab="card">방명록</button>
           </nav>
           <div class="adm-pane" data-pane="notes">
             <div id="list"></div>
+          </div>
+          <div class="adm-pane" data-pane="story" hidden>
+          <div class="panel adm-sec">
+            <p class="sec-title">◎ 스토리 올리기 <small>24시간 동안 닷지♡ 프로필에 떠요</small></p>
+            <form class="adm-form" id="story-form" autocomplete="off">
+              <textarea class="answer st-text" id="story-text" maxlength="100" placeholder="스토리에 적을 말 (100자까지, 사진만 올려도 돼요)"></textarea>
+              <div class="kind-picks" id="story-bgs" role="radiogroup" aria-label="배경색"></div>
+              <div class="st-photo-row">
+                <button class="pbtn small" type="button" id="story-photo-btn">사진 고르기</button>
+                <input id="story-photo" type="file" accept="image/*" hidden>
+                <span class="st-thumb" id="story-thumb" hidden></span>
+                <button class="pbtn small" type="button" id="story-photo-x" hidden>사진 빼기</button>
+              </div>
+              <p class="form-msg" id="story-msg" role="status"></p>
+              <button class="pbtn pbtn-main small" type="submit" id="story-go">스토리 올리기</button>
+            </form>
+          </div>
+          <div class="panel adm-sec">
+            <p class="sec-title">지금 보이는 스토리 <small id="story-live-count"></small></p>
+            <ul class="adm-list st-list" id="story-live"></ul>
+          </div>
+          <div class="panel adm-sec">
+            <p class="sec-title">보관함 <small>24시간 지난 스토리 · 나만 볼 수 있어요</small></p>
+            <ul class="adm-list st-list" id="story-archive"></ul>
+          </div>
           </div>
           <div class="adm-pane" data-pane="status" hidden>
           <form class="panel status-box" id="status-form" autocomplete="off">
@@ -135,6 +177,6 @@
     </div>
     <div class="phone-bottom" aria-hidden="true"><span class="brand">puffy</span></div>
   </div>
-  <script type="module" src="js/admin.js?v=1220b"></script>
+  <script type="module" src="js/admin.js?v=1227"></script>
 </body>
 </html>

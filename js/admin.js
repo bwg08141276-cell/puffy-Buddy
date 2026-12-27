@@ -3,6 +3,8 @@ import { db, auth } from './firebase.js';
 import { CONFIG } from './config.js';
 import { signInWithEmailAndPassword, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 import { collection, query, orderBy, onSnapshot, doc, updateDoc, deleteDoc, setDoc, getDocs, addDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import { shrinkPhoto } from './photo.js';
+import { STORY_BGS } from './story-bgs.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -41,6 +43,8 @@ onAuthStateChanged(auth, (user) => {
   watchStatusAdmin();
   watchMailAdmin();
   watchCardsAdmin();
+  watchStoriesAdmin();
+  watchDmsAdmin();
   const q = query(collection(db, 'notes'), orderBy('createdAt', 'desc'));
   // 10초가 지나도 안 오면 안내 (사파리에서 연결이 멈출 때)
   const slow = setTimeout(() => {
@@ -105,10 +109,11 @@ function render() {
       <button class="note-btn" type="button">
         <span class="note-head"><span>${n.read ? '' : '<span class="note-new">NEW </span>'}${esc(n.nickname || '익명')}</span><span>${fmt(n.createdAt)}</span></span>
         <span class="note-code">번호표 ${esc(n.id.slice(0, 6).toUpperCase())}</span>
+        ${n.storyId ? `<span class="story-tag">스토리 답장 · "${esc(n.storyText || '')}"</span>` : ''}
         ${n.text ? `<p class="note-text">${esc(n.text)}</p>` : ''}
       </button>
       ${photoHtml(n)}
-      <div class="note-foot">
+      ${n.storyId ? dmBox(n) : `<div class="note-foot">
         <p class="pub-state">${published.has(n.id) ? '<b class="on">● 답장 노트에 공개 중</b>' : '○ 아직 비공개'}</p>
         <label class="pub-label">공개용 질문 <small>다른 사람에게 보여 줄 부분만 남기고 지워도 돼요. 원문은 여기 쪽지에만 남아요.</small></label>
         <textarea class="answer pubq" data-pubq maxlength="1200">${esc(qDrafts[n.id] ?? published.get(n.id)?.q ?? n.text)}</textarea>
@@ -120,7 +125,7 @@ function render() {
           ${published.has(n.id) ? '<button class="pbtn small" type="button" data-unpub>공개 취소</button>' : ''}
           <button class="pbtn pbtn-main small" type="button" data-pub>${published.has(n.id) ? '답장 고치기' : '답장 공개'}</button>
         </div>
-      </div>
+      </div>`}
     </article>`).join('') : '<p class="empty">아직 받은 쪽지가 없어요.</p>';
 }
 
@@ -135,6 +140,8 @@ $('list').addEventListener('click', (e) => {
 $('list').addEventListener('input', (e) => {
   const t = e.target.closest('[data-answer]');
   if (t) drafts[t.closest('.note').dataset.id] = t.value;
+  const dt = e.target.closest('[data-dm-text]');
+  if (dt) dmDrafts[dt.closest('.note').dataset.id] = dt.value;
   const pq = e.target.closest('[data-pubq]');
   if (pq) qDrafts[pq.closest('.note').dataset.id] = pq.value;
 });
@@ -149,7 +156,8 @@ $('list').addEventListener('click', async (e) => {
   const card = e.target.closest('.note');
   if (!card) return;
   const id = card.dataset.id;
-  if (e.target.closest('[data-answer], [data-pubq], .tag-picks')) return;
+  if (e.target.closest('[data-answer], [data-pubq], .tag-picks, [data-dm-text]')) return;
+  if (e.target.closest('[data-dm-send]')) { sendDm(id, card); return; }
   if (e.target.closest('[data-pub]')) {
     const n = notes.find((x) => x.id === id);
     const a = card.querySelector('[data-answer]').value.trim();
@@ -274,3 +282,119 @@ $('card-admin-list').addEventListener('click', async (e) => {
   if (!li || !confirm('이 엽서를 지울까요? 되돌릴 수 없어요.')) return;
   await deleteDoc(doc(db, 'postcards', li.dataset.id)).catch((err) => { console.error(err); alert('지우지 못했어요.'); });
 });
+
+// ===== 스토리 답장에 톡으로 답하기: 보낸 사람 대화창에만 떠요 (답장 노트에 안 올라가요) =====
+let dms = [];
+const dmDrafts = {};
+function dmBox(n) {
+  const sent = dms.filter((d) => d.noteId === n.id);
+  const list = sent.length ? `<ul class="dm-sent">${sent.map((d) => `<li>${esc(d.text)}<small>${fmt(d.createdAt)} · 대화창으로 보냄</small></li>`).join('')}</ul>` : '';
+  const can = !!n.uid;
+  return `<div class="note-foot dm-box">
+      ${list}
+      ${can ? `<label class="pub-label">톡으로 답하기 <small>이 사람 대화창에만 닷지♡ 말풍선으로 떠요. 다른 사람은 볼 수 없어요.</small></label>
+      <textarea class="answer" data-dm-text maxlength="1000" placeholder="답을 적어 주세요">${esc(dmDrafts[n.id] || '')}</textarea>
+      <div class="foot-btns"><button class="pbtn small" type="button" data-del>쪽지 지우기</button><button class="pbtn pbtn-main small" type="button" data-dm-send>대화창으로 보내기</button></div>`
+      : '<p class="pub-state">이 답장은 보낸 사람 번호가 없어서 톡으로 답할 수 없어요.</p><div class="foot-btns"><button class="pbtn small" type="button" data-del>쪽지 지우기</button></div>'}
+    </div>`;
+}
+async function sendDm(id, card) {
+  const n = notes.find((x) => x.id === id);
+  const t = card.querySelector('[data-dm-text]');
+  const text = (t?.value || '').trim();
+  if (!n?.uid || !text) { alert('답을 먼저 적어 주세요.'); return; }
+  try {
+    await addDoc(collection(db, 'dms'), { uid: n.uid, text, noteId: id, storyId: n.storyId || '', storyText: n.storyText || '', createdAt: serverTimestamp() });
+    delete dmDrafts[id];
+    safeRender();
+  } catch (err) { console.error(err); alert('보내지 못했어요. 보안 규칙을 게시했는지 확인해 주세요.'); }
+}
+function watchDmsAdmin() {
+  onSnapshot(query(collection(db, 'dms'), orderBy('createdAt', 'asc')), (snap) => {
+    dms = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    safeRender();
+  }, (err) => console.error(err));
+}
+
+// ===== 스토리 올리기 · 보관함 =====
+let stories = [];
+let hearts = [];
+let storyBg = 'lilac';
+let storyPhoto = null;
+const msOf = (t) => (t && t.toDate ? t.toDate().getTime() : +t || 0);
+function drawBgPicks() {
+  $('story-bgs').innerHTML = Object.entries(STORY_BGS).map(([k, v]) => `<button class="bgpick" type="button" role="radio" data-bg="${k}" aria-checked="${k === storyBg}" aria-label="${k}" style="background:${v}"></button>`).join('');
+}
+drawBgPicks();
+$('story-bgs').addEventListener('click', (e) => { const b = e.target.closest('[data-bg]'); if (b) { storyBg = b.dataset.bg; drawBgPicks(); } });
+$('story-photo-btn').addEventListener('click', () => $('story-photo').click());
+$('story-photo').addEventListener('change', async () => {
+  const f = $('story-photo').files[0];
+  $('story-photo').value = '';
+  if (!f) return;
+  $('story-msg').textContent = '사진 줄이는 중…';
+  try {
+    storyPhoto = (await shrinkPhoto(f, 300000)).full;
+    $('story-thumb').style.backgroundImage = `url("${storyPhoto}")`;
+    $('story-thumb').hidden = false;
+    $('story-photo-x').hidden = false;
+    $('story-msg').textContent = '';
+  } catch (err) { $('story-msg').textContent = err.message || '사진을 넣지 못했어요'; }
+});
+$('story-photo-x').addEventListener('click', () => { storyPhoto = null; $('story-thumb').hidden = true; $('story-photo-x').hidden = true; });
+$('story-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = $('story-text').value.trim();
+  if (!text && !storyPhoto) { $('story-msg').textContent = '글이나 사진을 넣어 주세요.'; return; }
+  $('story-go').disabled = true;
+  const data = { text, bg: storyBg, createdAt: serverTimestamp(), expiresAt: new Date(Date.now() + 24 * 3600000) };
+  if (storyPhoto) data.photo = storyPhoto;
+  try {
+    await addDoc(collection(db, 'stories'), data);
+    $('story-text').value = '';
+    storyPhoto = null; $('story-thumb').hidden = true; $('story-photo-x').hidden = true;
+    $('story-msg').textContent = '';
+    alert('스토리를 올렸어요! 24시간 동안 보여요.');
+  } catch (err) { console.error(err); $('story-msg').textContent = '올리지 못했어요. 보안 규칙을 게시했는지 확인해 주세요.'; }
+  $('story-go').disabled = false;
+});
+function storyLeft(s) {
+  const h = Math.max(0, Math.round((s.expiresAt - Date.now()) / 3600000));
+  return h >= 1 ? `${h}시간 남음` : '곧 사라져요';
+}
+function storyLi(s, live) {
+  const nh = hearts.filter((h) => h.storyId === s.id).length;
+  const nr = notes.filter((n) => n.storyId === s.id).length;
+  const bg = s.photo ? `background-image:url('${s.photo}')` : `background:${STORY_BGS[s.bg] || STORY_BGS.lilac}`;
+  const d = new Date(s.createdAt);
+  return `<li data-sid="${esc(s.id)}"><span class="st-mini" style="${bg}">${s.photo ? '' : esc((s.text || '').slice(0, 18))}</span>
+    <span>${esc(s.text || '(사진)')}<span class="st-meta"><b>♡ ${nh}</b><span>답장 ${nr}</span><span>${pad(d.getMonth() + 1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}</span><span>${live ? storyLeft(s) : '보관됨'}</span></span></span>
+    <button class="pbtn small" type="button" data-sdel>지우기</button></li>`;
+}
+function renderStories() {
+  const now = Date.now();
+  const live = stories.filter((s) => s.expiresAt > now);
+  const old = stories.filter((s) => s.expiresAt <= now);
+  $('story-live-count').textContent = live.length ? `${live.length}개` : '';
+  $('story-live').innerHTML = live.length ? live.map((s) => storyLi(s, true)).join('') : '<li><span>지금 보이는 스토리가 없어요.</span></li>';
+  $('story-archive').innerHTML = old.length ? old.map((s) => storyLi(s, false)).join('') : '<li><span>아직 보관된 스토리가 없어요.</span></li>';
+}
+for (const id of ['story-live', 'story-archive']) {
+  $(id).addEventListener('click', async (e) => {
+    if (!e.target.closest('[data-sdel]')) return;
+    const sid = e.target.closest('li').dataset.sid;
+    if (!confirm('이 스토리를 완전히 지울까요? 보관함에서도 사라져요.')) return;
+    await deleteDoc(doc(db, 'stories', sid)).catch((err) => { console.error(err); alert('지우지 못했어요.'); });
+  });
+}
+function watchStoriesAdmin() {
+  onSnapshot(query(collection(db, 'stories'), orderBy('createdAt', 'desc')), (snap) => {
+    stories = snap.docs.map((d) => { const v = d.data(); return { id: d.id, ...v, createdAt: msOf(v.createdAt), expiresAt: msOf(v.expiresAt) }; });
+    renderStories();
+  }, (err) => console.error(err));
+  onSnapshot(collection(db, 'storyHearts'), (snap) => {
+    hearts = snap.docs.map((d) => d.data());
+    renderStories();
+  }, (err) => console.error(err));
+  setInterval(renderStories, 60000);
+}
