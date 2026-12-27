@@ -194,3 +194,14 @@
 .np-btns button { flex: 1; height: 38px; border: var(--px) solid var(--ink); border-radius: 10px; font: 700 13px var(--font); }
 .np-no { background: #fff; color: var(--ink); }
 .np-ok { color: #fff; background: var(--gloss), linear-gradient(#5aa2ff, var(--blue)); }
+
+/* 답장 노트: 왼쪽이 잘리지 않게 원래 여백 돌려놓기 */
+.list-body.qna-body { padding: 10px 10px 16px; }
+/* 답장 노트 하트 */
+.qh { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 9px 0 7px; border: 1px solid var(--pink-d); border-radius: 99px; background: #fff; color: var(--pink-d); font: 700 11px var(--font); }
+.qh svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.4; }
+.qh.on { background: #ffe3ee; }
+.qh.on svg { fill: currentColor; }
+.qh.pop svg { animation: qhpop 0.4s cubic-bezier(0.2, 1.6, 0.4, 1); }
+@keyframes qhpop { 40% { transform: scale(1.45); } }
+.qh:active { transform: scale(0.94); }

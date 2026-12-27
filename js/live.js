@@ -49,7 +49,7 @@ export async function addFootprint(nick, look) {
 // 공개된 Q&A: 최신 것부터 100개까지
 export async function loadQna() {
   const { db, fs } = await load();
-  const q = fs.query(fs.collection(db, 'qna'), fs.orderBy('publishedAt', 'desc'), fs.limit(100));
+  const q = fs.query(fs.collection(db, 'qna'), fs.orderBy('publishedAt', 'desc'), fs.limit(500));
   const snap = await fs.getDocs(q);
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
@@ -114,4 +114,25 @@ export async function addCard(nick, text, color, look) {
   const { db, fs } = await load();
   const ref = await fs.addDoc(fs.collection(db, 'postcards'), { nick, text, color, look, createdAt: fs.serverTimestamp() });
   return ref.id;
+}
+
+// ===== 답장 노트 하트 =====
+// 숫자는 문서 하나(stats/qnaHearts = {답장id: 개수})에 모아서, 한 번만 읽으면 돼요.
+// 누른 사람 표시(qnaHearts/답장id_내번호)와 숫자를 같이 바꿔야만 규칙이 통과시켜요.
+export async function loadQnaHearts() {
+  const { db, fs } = await load();
+  const snap = await fs.getDoc(fs.doc(db, 'stats', 'qnaHearts'));
+  const d = snap.exists() ? snap.data() : {};
+  delete d._k;
+  return d;
+}
+export async function setQnaHeart(qid, uid, on) {
+  const { db, fs } = await load();
+  const b = fs.writeBatch(db);
+  const mark = fs.doc(db, 'qnaHearts', `${qid}_${uid}`);
+  const cnt = fs.doc(db, 'stats', 'qnaHearts');
+  if (on) b.set(mark, { qid, uid, createdAt: fs.serverTimestamp() });
+  else b.delete(mark);
+  b.set(cnt, { [qid]: fs.increment(on ? 1 : -1), _k: qid }, { merge: true });
+  await b.commit();
 }

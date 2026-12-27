@@ -198,6 +198,44 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // 답장 노트 하트: 누른 사람 표시(qnaHearts/답장id_uid) + 숫자 모음(stats/qnaHearts)
+    // 표시를 새로 만들 때만 +1, 표시를 지울 때만 -1 이 통과돼요. 한 사람이 숫자를 마음대로 못 올려요.
+    function heartMark(k) { return /databases/$(database)/documents/qnaHearts/$(k + "_" + request.auth.uid); }
+    function heartOld(k) { return resource == null ? 0 : resource.data.get(k, 0); }
+    function okHeartCount() {
+      // 바꾸는 답장 id는 _k 칸에 같이 적어요 (그 칸과 그 답장 숫자만 바뀔 수 있어요)
+      let k = request.resource.data._k;
+      let changed = request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys();
+      let nv = request.resource.data.get(k, null);
+      return request.auth != null
+        && k is string && k.size() >= 1 && k.size() <= 40 && k != "_k"
+        && changed.hasOnly([k, "_k"]) && changed.hasAny([k])
+        && nv is int
+        && ((nv == heartOld(k) + 1 && !exists(heartMark(k)) && existsAfter(heartMark(k)))
+          || (nv == heartOld(k) - 1 && exists(heartMark(k)) && !existsAfter(heartMark(k))));
+    }
+    match /stats/qnaHearts {
+      allow read: if true;
+      allow create, update: if okHeartCount();
+    }
+    match /qnaHearts/{id} {
+      allow read: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(["qid", "uid", "createdAt"])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.qid is string && request.resource.data.qid.size() <= 40
+        && id == request.resource.data.qid + "_" + request.auth.uid
+        && exists(/databases/$(database)/documents/qna/$(request.resource.data.qid))
+        && request.resource.data.createdAt == request.time
+        && getAfter(/databases/$(database)/documents/stats/qnaHearts).data.get(request.resource.data.qid, 0) == heartOld2(request.resource.data.qid) + 1;
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/stats/qnaHearts).data.get(resource.data.qid, 0) == heartOld2(resource.data.qid) - 1;
+    }
+    function heartOld2(k) {
+      let p = /databases/$(database)/documents/stats/qnaHearts;
+      return exists(p) ? get(p).data.get(k, 0) : 0;
+    }
+
     match /letters/{letterId} {
       allow read, delete: if isAdmin();
     }

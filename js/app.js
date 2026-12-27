@@ -6,8 +6,8 @@ import { bgm } from './bgm.js';
 import { todayFortune, drawFortune, todayKey } from './fortune.js';
 import { loadAv, attendToday, avatarOf } from './avatar-store.js';
 import { initExtras } from './extras.js';
-import { initStory, storyChatItems, markDmsSeen } from './story.js?v=1227c';
-import { countVisit, loadFootprints, addFootprint, loadQna, loadScores, watchStatus } from './live.js';
+import { initStory, storyChatItems, markDmsSeen, getUid } from './story.js?v=1227e';
+import { countVisit, loadFootprints, addFootprint, loadQna, loadScores, watchStatus, loadQnaHearts, setQnaHeart } from './live.js';
 
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -864,7 +864,7 @@ function renderQna() {
     a.innerHTML = `<span class="av">${ownerImg()}</span>`;
     const ap = el('div', 'pc-ap');
     const sign = el('div', 'pc-meta');
-    sign.append(el('span', ''), el('time', 'pc-date', dt(x.publishedAt)));
+    sign.append(heartBtn(x.id), el('time', 'pc-date', dt(x.publishedAt)));
     ap.append(clampText('a', x.a, 'A.'), sign);
     a.append(ap);
     card.append(top, q, a);
@@ -979,6 +979,59 @@ function showLocked() {
   }
   box.querySelector('.lock-clock').textContent = `열리기까지 ${d}일 ${pad(h)}:${pad(m)}:${pad(sec)}`;
 }
+// ----- 답장 노트 하트: 한 사람(익명 번호)이 글마다 한 번, 다시 누르면 취소 -----
+const HK = 'puffy-buddy:qna-hearts';
+let myHearts = new Set(JSON.parse(localStorage.getItem(HK) || '[]'));
+let heartCounts = {};
+const heartBusy = new Set();
+const saveHearts = () => localStorage.setItem(HK, JSON.stringify([...myHearts]));
+const HEART_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.3C.8 8 3.1 4 7 4c2.1 0 3.6 1.2 5 3 1.4-1.8 2.9-3 5-3 3.9 0 6.2 4 4.6 7.7C19.5 16.4 12 21 12 21z"/></svg>';
+function heartBtn(id) {
+  const b = el('button', 'qh');
+  b.type = 'button';
+  b.dataset.qh = id;
+  drawHeart(b);
+  return b;
+}
+function drawHeart(b) {
+  const id = b.dataset.qh;
+  const on = myHearts.has(id);
+  const n = Math.max(0, heartCounts[id] || 0);
+  b.classList.toggle('on', on);
+  b.setAttribute('aria-pressed', String(on));
+  b.setAttribute('aria-label', `하트 ${n}개${on ? ', 내가 누름' : ''}`);
+  b.innerHTML = `${HEART_SVG}<b>${n}</b>`;
+}
+const redrawHearts = (id) => document.querySelectorAll(id ? `[data-qh="${id}"]` : '[data-qh]').forEach(drawHeart);
+$('qna-list').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-qh]');
+  if (!b) return;
+  const id = b.dataset.qh;
+  if (heartBusy.has(id)) return;
+  heartBusy.add(id);
+  const on = !myHearts.has(id);
+  // 먼저 화면부터 바꾸고, 저장이 안 되면 되돌려요
+  if (on) myHearts.add(id); else myHearts.delete(id);
+  heartCounts[id] = (heartCounts[id] || 0) + (on ? 1 : -1);
+  redrawHearts(id);
+  if (on) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); sfx.tap(); }
+  try {
+    const uid = await getUid();
+    if (!uid) throw new Error('no uid');
+    await setQnaHeart(id, uid, on);
+    saveHearts();
+  } catch (err) {
+    console.warn('하트 저장 실패', err);
+    // 이미 눌러 둔 하트(다른 브라우저 저장이 지워진 경우 등)면 눌린 걸로 맞춰요
+    const fresh = await loadQnaHearts().catch(() => null);
+    if (on) myHearts.delete(id); else myHearts.add(id);
+    if (fresh) heartCounts = fresh; else heartCounts[id] = (heartCounts[id] || 0) + (on ? -1 : 1);
+    if (on && err?.code === 'permission-denied') myHearts.add(id);
+    saveHearts();
+    redrawHearts(id);
+  } finally { heartBusy.delete(id); }
+});
+
 function loadDiary() {
   if (Date.now() < qnaOpenTime) {
     showLocked();
@@ -987,6 +1040,7 @@ function loadDiary() {
   }
   loadQna()
     .then((list) => { qnaLoaded = true; allQna = list; renderQna(); window.__qnaCount = list.length; })
+    .then(() => loadQnaHearts().then((c) => { heartCounts = c; redrawHearts(); }).catch((err) => console.warn('하트 수를 못 불러왔어요', err)))
     .catch((err) => { console.warn(err); $('qna-list').innerHTML = '<p class="qna-empty">답장을 불러오지 못했어요.</p>'; });
 }
 loadDiary();

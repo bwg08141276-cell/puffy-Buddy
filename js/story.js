@@ -36,8 +36,10 @@ function agoText(at) {
 
 // ----- 방문자 번호 (익명 로그인) -----
 // 관리자가 이 기기에서 로그인해 둔 상태면 그 계정을 그대로 써요 (로그아웃되지 않게)
-function getUid() {
-  return new Promise((ok) => {
+let uidP = null;
+export function getUid() {
+  if (uidP) return uidP;
+  return uidP = new Promise((ok) => {
     let done = false;
     const stop = onAuthStateChanged(auth, async (user) => {
       if (done) return;
