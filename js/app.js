@@ -7,7 +7,7 @@ import { todayFortune, drawFortune, todayKey } from './fortune.js';
 import { loadAv, attendToday, avatarOf } from './avatar-store.js';
 import { initExtras } from './extras.js';
 import { initStory, storyChatItems, markDmsSeen, getUid } from './story.js?v=1227e';
-import { countVisit, loadFootprints, addFootprint, loadQna, loadScores, watchStatus, loadQnaHearts, setQnaHeart } from './live.js';
+import { countVisit, loadFootprints, addFootprint, loadQna, loadScores, watchStatus, loadQnaHearts, setQnaHeart } from './live.js?v=1227e';
 
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
