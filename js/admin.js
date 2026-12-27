@@ -100,15 +100,30 @@ function viewPhoto(src) {
   v.hidden = false;
 }
 
+// 답장했는지: 답장 노트에 공개했거나, 스토리 답장에 톡으로 답했으면 "답장함"
+const replyKind = (n) => (published.has(n.id) ? 'pub' : dms.some((d) => d.noteId === n.id) ? 'dm' : '');
+function replyBadge(n) {
+  const k = replyKind(n);
+  if (k === 'pub') return '<span class="rb rb-pub">✓ 답장함 · 답장 노트</span>';
+  if (k === 'dm') return '<span class="rb rb-dm">✓ 톡 답장함</span>';
+  return '<span class="rb rb-no">답장 전</span>';
+}
+let listFilter = 'all';
 function render() {
   const unread = notes.filter((n) => !n.read).length;
+  const todo = notes.filter((n) => !replyKind(n)).length;
   $('stats').textContent = `전체 ${notes.length}통 · 안 읽음 ${unread}통`;
   $('tab-new').hidden = !unread;
-  $('list').innerHTML = notes.length ? notes.map((n) => `
+  $('lf-all').textContent = `전체 ${notes.length}`;
+  $('lf-todo').textContent = `답장 전 ${todo}`;
+  document.querySelectorAll('[data-lf]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lf === listFilter)));
+  const shown = listFilter === 'todo' ? notes.filter((n) => !replyKind(n)) : notes;
+  if (listFilter === 'todo' && !shown.length) { $('list').innerHTML = '<p class="empty panel">답장 안 한 쪽지가 없어요! 다 답했어요 ♡</p>'; return; }
+  $('list').innerHTML = notes.length ? shown.map((n) => `
     <article class="note panel ${n.read ? '' : 'unread'} ${open.has(n.id) ? 'open' : ''}" data-id="${esc(n.id)}">
       <button class="note-btn" type="button">
         <span class="note-head"><span>${n.read ? '' : '<span class="note-new">NEW </span>'}${esc(n.nickname || '익명')}</span><span>${fmt(n.createdAt)}</span></span>
-        <span class="note-code">번호표 ${esc(n.id.slice(0, 6).toUpperCase())}</span>
+        ${replyBadge(n)}
         ${n.storyId ? `<span class="story-tag">스토리 답장 · "${esc(n.storyText || '')}"</span>` : ''}
         ${n.text ? `<p class="note-text">${esc(n.text)}</p>` : ''}
       </button>
@@ -186,8 +201,8 @@ $('list').addEventListener('click', async (e) => {
     return;
   }
   if (e.target.closest('[data-del]')) {
-    if (published.has(id)) await deleteDoc(doc(db, 'qna', id)).catch(console.error);
     if (!confirm('이 쪽지를 지울까요? 되돌릴 수 없어요.')) return;
+    if (published.has(id)) await deleteDoc(doc(db, 'qna', id)).catch(console.error);
     await deleteDoc(doc(db, 'notes', id)).catch((err) => { console.error(err); alert('지우지 못했어요.'); });
     return;
   }
@@ -309,6 +324,7 @@ async function sendDm(id, card) {
     safeRender();
   } catch (err) { console.error(err); alert('보내지 못했어요. 보안 규칙을 게시했는지 확인해 주세요.'); }
 }
+document.querySelectorAll('[data-lf]').forEach((b) => b.addEventListener('click', () => { listFilter = b.dataset.lf; safeRender(); }));
 function watchDmsAdmin() {
   onSnapshot(query(collection(db, 'dms'), orderBy('createdAt', 'asc')), (snap) => {
     dms = snap.docs.map((d) => ({ id: d.id, ...d.data() }));

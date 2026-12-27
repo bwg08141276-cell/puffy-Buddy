@@ -27,7 +27,13 @@
     .status-title small { font-weight: 400; color: var(--ink-soft); }
     .status-row { display: flex; gap: 6px; align-items: center; }
     .status-row .field-input { min-width: 0; }
-    .note-code { font-size: 10px; color: var(--blue); letter-spacing: 0.08em; }
+    .rb { align-self: flex-start; display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 10px; font-weight: 700; }
+    .rb-pub { color: #fff; background: var(--blue); }
+    .rb-dm { color: #fff; background: #2fb38a; }
+    .rb-no { color: var(--ink-soft); border: 1px dashed var(--ink-soft); background: #fff; }
+    .lf-row { display: flex; gap: 6px; margin: 0 0 10px; }
+    .lf { flex: 1; height: 34px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; color: var(--ink); font: 700 12px var(--font); }
+    .lf[aria-pressed="true"] { color: #fff; background: var(--blue); }
     .small { min-height: 34px; padding: 4px 10px; font-size: 12px; }
     .login { display: flex; flex-direction: column; gap: 10px; padding: 24px 4px; }
     .login h2 { margin: 0 0 6px; text-align: center; font-size: 16px; }
@@ -127,6 +133,7 @@
             <button type="button" role="tab" data-tab="card">방명록</button>
           </nav>
           <div class="adm-pane" data-pane="notes">
+            <div class="lf-row" role="group" aria-label="쪽지 거르기"><button type="button" class="lf" data-lf="all" id="lf-all" aria-pressed="true">전체</button><button type="button" class="lf" data-lf="todo" id="lf-todo" aria-pressed="false">답장 전</button></div>
             <div id="list"></div>
           </div>
           <div class="adm-pane" data-pane="story" hidden>
@@ -201,6 +208,6 @@
     <div class="stp-box" id="stp-box"><div class="stp-screen"><div class="story-view"><div class="sv-bars"><i><b style="width:35%"></b></i></div><div class="sv-head"><span class="sv-av"><img class="av-img" data-stp-av alt="" style="width:100%;height:100%;object-fit:cover"></span><b data-stp-name></b><small>방금</small><span class="sv-x" aria-hidden="true">✕</span></div><div class="sv-slide" data-stp-slide><p class="sv-text" data-stp-text></p></div><div class="sv-bottom"><input tabindex="-1" placeholder="닷지♡에게 답장 보내기" disabled aria-hidden="true"><span class="sv-heart" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.3C.8 8 3.1 4 7 4c2.1 0 3.6 1.2 5 3 1.4-1.8 2.9-3 5-3 3.9 0 6.2 4 4.6 7.7C19.5 16.4 12 21 12 21z"/></svg></span></div></div></div></div>
     <span class="stp-tag">미리보기 · 아직 안 올라갔어요</span>
   </div>
-  <script type="module" src="js/admin.js?v=1227b"></script>
+  <script type="module" src="js/admin.js?v=1227f"></script>
 </body>
 </html>
