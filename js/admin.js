@@ -326,7 +326,36 @@ function drawBgPicks() {
   $('story-bgs').innerHTML = Object.entries(STORY_BGS).map(([k, v]) => `<button class="bgpick" type="button" role="radio" data-bg="${k}" aria-checked="${k === storyBg}" aria-label="${k}" style="background:${v}"></button>`).join('');
 }
 drawBgPicks();
-$('story-bgs').addEventListener('click', (e) => { const b = e.target.closest('[data-bg]'); if (b) { storyBg = b.dataset.bg; drawBgPicks(); } });
+$('story-bgs').addEventListener('click', (e) => { const b = e.target.closest('[data-bg]'); if (b) { storyBg = b.dataset.bg; drawBgPicks(); drawStoryPreview(); } });
+
+// ----- 스토리 미리보기: 방문자 화면과 같은 방식으로 그려요 -----
+function drawStoryPreview() {
+  const text = $('story-text').value.trim();
+  document.querySelectorAll('.stp-screen').forEach((sc) => {
+    const slide = sc.querySelector('[data-stp-slide]');
+    slide.style.background = storyPhoto ? `#000 url("${storyPhoto}") center / cover no-repeat` : (STORY_BGS[storyBg] || STORY_BGS.lilac);
+    slide.classList.toggle('photo', !!storyPhoto);
+    const t = sc.querySelector('[data-stp-text]');
+    t.textContent = text || (storyPhoto ? '' : '여기에 글이 보여요');
+    t.hidden = !t.textContent;
+    t.style.opacity = text ? '' : '0.55';
+    sc.querySelector('[data-stp-name]').textContent = CONFIG.owner;
+    const av = sc.querySelector('[data-stp-av]');
+    if (!av.getAttribute('src')) av.src = CONFIG.ownerPhoto;
+  });
+}
+function fitFull() {
+  const k = Math.min((innerWidth - 24) / 390, (innerHeight - 110) / 760, 1.2);
+  const box = $('stp-box');
+  box.style.width = `${390 * k}px`; box.style.height = `${760 * k}px`;
+  box.querySelector('.stp-screen').style.transform = `scale(${k})`;
+}
+$('story-text').addEventListener('input', drawStoryPreview);
+$('stp-phone').addEventListener('click', () => { drawStoryPreview(); fitFull(); $('stp-full').hidden = false; });
+$('stp-full-x').addEventListener('click', () => { $('stp-full').hidden = true; });
+$('stp-full').addEventListener('click', (e) => { if (e.target === $('stp-full')) $('stp-full').hidden = true; });
+addEventListener('resize', () => { if (!$('stp-full').hidden) fitFull(); });
+drawStoryPreview();
 $('story-photo-btn').addEventListener('click', () => $('story-photo').click());
 $('story-photo').addEventListener('change', async () => {
   const f = $('story-photo').files[0];
@@ -339,9 +368,10 @@ $('story-photo').addEventListener('change', async () => {
     $('story-thumb').hidden = false;
     $('story-photo-x').hidden = false;
     $('story-msg').textContent = '';
+    drawStoryPreview();
   } catch (err) { $('story-msg').textContent = err.message || '사진을 넣지 못했어요'; }
 });
-$('story-photo-x').addEventListener('click', () => { storyPhoto = null; $('story-thumb').hidden = true; $('story-photo-x').hidden = true; });
+$('story-photo-x').addEventListener('click', () => { storyPhoto = null; $('story-thumb').hidden = true; $('story-photo-x').hidden = true; drawStoryPreview(); });
 $('story-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const text = $('story-text').value.trim();
@@ -353,6 +383,7 @@ $('story-form').addEventListener('submit', async (e) => {
     await addDoc(collection(db, 'stories'), data);
     $('story-text').value = '';
     storyPhoto = null; $('story-thumb').hidden = true; $('story-photo-x').hidden = true;
+    drawStoryPreview();
     $('story-msg').textContent = '';
     alert('스토리를 올렸어요! 24시간 동안 보여요.');
   } catch (err) { console.error(err); $('story-msg').textContent = '올리지 못했어요. 보안 규칙을 게시했는지 확인해 주세요.'; }

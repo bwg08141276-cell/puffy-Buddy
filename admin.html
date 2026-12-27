@@ -7,6 +7,7 @@
   <title>받은 쪽지함 · Puffy Buddy</title>
   <meta name="theme-color" content="#d9d2ff">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/story-view.css?v=1227b">
   <style>
     .adm-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-bottom: 10px; }
     .adm-tabs button { position: relative; padding: 7px 2px; border: var(--px) solid var(--ink); border-radius: 10px 10px 4px 4px; background: #fff; color: var(--ink); font: 700 11px var(--font); }
@@ -76,6 +77,20 @@
     .dm-sent { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
     .dm-sent li { align-self: flex-start; max-width: 90%; padding: 6px 10px; border-radius: 12px 12px 12px 4px; background: var(--sky-l, #eef3ff); font-size: 13px; white-space: pre-wrap; }
     .dm-sent small { display: block; font-size: 10px; color: var(--ink-soft); }
+
+    /* 스토리 미리보기: 방문자 폰(390×760)과 똑같은 크기로 그린 뒤 줄여서 보여 줘요 */
+    .stp-row { display: flex; gap: 12px; align-items: flex-start; margin: 4px 0 10px; }
+    .stp-phone { position: relative; flex: none; width: 164px; height: 320px; padding: 0; overflow: hidden; border: 3px solid var(--ink); border-radius: 22px; background: #0e0f14; cursor: zoom-in; }
+    .stp-screen { position: absolute; left: 0; top: 0; width: 390px; height: 760px; transform-origin: 0 0; pointer-events: none; font-family: var(--font); }
+    .stp-phone .stp-screen { transform: scale(0.4103); }
+    .stp-screen .story-view { position: absolute; }
+    .stp-side { flex: 1; min-width: 0; font-size: 11px; color: var(--ink-soft); line-height: 1.6; }
+    .stp-side b { color: var(--ink); }
+    .stp-full { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: rgba(10, 14, 30, 0.88); }
+    .stp-full[hidden] { display: none; }
+    .stp-full .stp-box { position: relative; overflow: hidden; border-radius: 26px; }
+    .stp-full-x { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 12px; z-index: 2; height: 36px; padding: 0 14px; border: 2px solid #fff; border-radius: 99px; background: rgba(0, 0, 0, 0.4); color: #fff; font: 700 13px var(--font); }
+    .stp-tag { position: absolute; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); translate: -50% 0; padding: 2px 10px; border-radius: 99px; background: rgba(255, 255, 255, 0.9); color: var(--ink); font-size: 11px; white-space: nowrap; }
   </style>
 </head>
 <body>
@@ -125,6 +140,10 @@
                 <input id="story-photo" type="file" accept="image/*" hidden>
                 <span class="st-thumb" id="story-thumb" hidden></span>
                 <button class="pbtn small" type="button" id="story-photo-x" hidden>사진 빼기</button>
+              </div>
+              <div class="stp-row">
+                <button class="stp-phone" type="button" id="stp-phone" aria-label="스토리 미리보기 크게 보기"><div class="stp-screen"><div class="story-view"><div class="sv-bars"><i><b style="width:35%"></b></i></div><div class="sv-head"><span class="sv-av"><img class="av-img" data-stp-av alt="" style="width:100%;height:100%;object-fit:cover"></span><b data-stp-name></b><small>방금</small><span class="sv-x" aria-hidden="true">✕</span></div><div class="sv-slide" data-stp-slide><p class="sv-text" data-stp-text></p></div><div class="sv-bottom"><input tabindex="-1" placeholder="닷지♡에게 답장 보내기" disabled aria-hidden="true"><span class="sv-heart" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.3C.8 8 3.1 4 7 4c2.1 0 3.6 1.2 5 3 1.4-1.8 2.9-3 5-3 3.9 0 6.2 4 4.6 7.7C19.5 16.4 12 21 12 21z"/></svg></span></div></div></div></button>
+                <p class="stp-side"><b>미리보기</b><br>방문자 폰에 이렇게 보여요. 글, 배경색, 사진을 바꾸면 바로 바뀌어요.<br><br>누르면 크게 볼 수 있어요.</p>
               </div>
               <p class="form-msg" id="story-msg" role="status"></p>
               <button class="pbtn pbtn-main small" type="submit" id="story-go">스토리 올리기</button>
@@ -177,6 +196,11 @@
     </div>
     <div class="phone-bottom" aria-hidden="true"><span class="brand">puffy</span></div>
   </div>
-  <script type="module" src="js/admin.js?v=1227"></script>
+  <div class="stp-full" id="stp-full" hidden role="dialog" aria-label="스토리 미리보기">
+    <button class="stp-full-x" type="button" id="stp-full-x">닫기</button>
+    <div class="stp-box" id="stp-box"><div class="stp-screen"><div class="story-view"><div class="sv-bars"><i><b style="width:35%"></b></i></div><div class="sv-head"><span class="sv-av"><img class="av-img" data-stp-av alt="" style="width:100%;height:100%;object-fit:cover"></span><b data-stp-name></b><small>방금</small><span class="sv-x" aria-hidden="true">✕</span></div><div class="sv-slide" data-stp-slide><p class="sv-text" data-stp-text></p></div><div class="sv-bottom"><input tabindex="-1" placeholder="닷지♡에게 답장 보내기" disabled aria-hidden="true"><span class="sv-heart" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.3C.8 8 3.1 4 7 4c2.1 0 3.6 1.2 5 3 1.4-1.8 2.9-3 5-3 3.9 0 6.2 4 4.6 7.7C19.5 16.4 12 21 12 21z"/></svg></span></div></div></div></div>
+    <span class="stp-tag">미리보기 · 아직 안 올라갔어요</span>
+  </div>
+  <script type="module" src="js/admin.js?v=1227b"></script>
 </body>
 </html>
