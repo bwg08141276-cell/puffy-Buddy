@@ -52,7 +52,15 @@ function getUid() {
 // ----- 대화창에 끼워 넣을 것: 내 스토리 답장 + 닷지♡의 답 -----
 export function storyChatItems() {
   const out = local.replies.map((r) => ({ at: r.at, kind: 'out', text: r.text, quote: `닷지♡의 스토리에 답장했어요 · "${r.storyText}"`, bg: r.bg }));
-  const inn = dms.map((d) => ({ at: d.at, kind: 'in', text: d.text, quote: d.storyText ? `내 스토리 답장에 답했어요 · "${d.storyText}"` : '' }));
+  // 닷지♡의 답 위에는 내가 보낸 답장을 보여 줘요 (이 기기에 남은 내 답장을 noteId로 찾아요)
+  const cut = (t) => { const a = [...String(t).replace(/\s+/g, ' ')]; return a.length > 30 ? `${a.slice(0, 30).join('')}…` : a.join(''); };
+  const inn = dms.map((d) => {
+    const mine = (d.noteId && local.replies.find((r) => r.noteId === d.noteId))
+      // 예전 답장(번호 없이 저장된 것): 같은 스토리에 그 답보다 먼저 보낸 마지막 답장
+      || local.replies.filter((r) => !r.noteId && d.storyId && r.storyId === d.storyId && r.at <= d.at).pop();
+    const quote = mine ? `내 답장 · "${cut(mine.text)}"` : d.storyText ? `내 스토리 답장에 답했어요 · "${d.storyText}"` : '';
+    return { at: d.at, kind: 'in', text: d.text, quote };
+  });
   return [...out, ...inn];
 }
 export function markDmsSeen() {
@@ -182,7 +190,7 @@ async function sendReply(e) {
   const data = { text, nickname: opts.nick() || '익명', createdAt: serverTimestamp(), read: false, storyId: s.id, storyText };
   if (uid) data.uid = uid;
   try {
-    await addDoc(collection(db, 'notes'), data);
+    var noteRef = await addDoc(collection(db, 'notes'), data);
   } catch (err) {
     console.error(err);
     $('sv-send').disabled = false;
@@ -191,7 +199,7 @@ async function sendReply(e) {
   }
   $('sv-send').disabled = false;
   local.lastReply = Date.now();
-  local.replies.push({ at: Date.now(), text, storyId: s.id, storyText, bg: s.bg || 'lilac' });
+  local.replies.push({ at: Date.now(), text, storyId: s.id, storyText, bg: s.bg || 'lilac', noteId: noteRef?.id || '' });
   local.replies = local.replies.slice(-30);
   save();
   input.value = '';
@@ -244,7 +252,7 @@ export function initStory(o) {
     uid = u;
     if (!uid) return;
     onSnapshot(query(collection(db, 'dms'), where('uid', '==', uid)), (snap) => {
-      dms = snap.docs.map((d) => { const v = d.data(); return { id: d.id, text: v.text, storyText: v.storyText || '', at: ms(v.createdAt) }; })
+      dms = snap.docs.map((d) => { const v = d.data(); return { id: d.id, text: v.text, noteId: v.noteId || '', storyId: v.storyId || '', storyText: v.storyText || '', at: ms(v.createdAt) }; })
         .sort((a, b) => a.at - b.at);
       drawDmBadge();
       opts.refreshChat();
